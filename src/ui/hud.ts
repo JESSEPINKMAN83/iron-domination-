@@ -131,6 +131,7 @@ export class Hud {
     container.appendChild(this.fortressFrame);
 
     this.weaponFrame = document.createElement('div');
+    this.weaponFrame.className = 'game-weapon-frame';
     this.weaponFrame.style.cssText =
       'position:fixed;inset:26px;display:none;pointer-events:none;z-index:10;color:#bfe8c9;' +
       'font:700 9px/1.45 ui-monospace,Menlo,monospace;letter-spacing:.13em;text-shadow:0 1px 2px #000;';

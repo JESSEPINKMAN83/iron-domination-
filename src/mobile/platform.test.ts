@@ -24,6 +24,14 @@ describe('mobile app viewport', () => {
     })).toEqual({ left: 0, top: 12, width: 844, height: 390 });
   });
 
+  it('keeps portrait gameplay within the visual viewport without landscape expansion', () => {
+    expect(resolveMobileViewport({
+      layoutWidth: 390, layoutHeight: 844,
+      visualWidth: 390, visualHeight: 740, visualOffsetTop: 44,
+      screenWidth: 390, screenHeight: 844, landscape: false,
+    })).toEqual({ left: 0, top: 44, width: 390, height: 740 });
+  });
+
   it('bleeds across Safari safe-area letterboxing in landscape', () => {
     expect(resolveMobileViewport({
       layoutWidth: 734,

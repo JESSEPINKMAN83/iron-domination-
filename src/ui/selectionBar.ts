@@ -384,6 +384,7 @@ export class SelectionBar {
 
     this.root.append(header, grid);
     const actions = document.createElement('div');
+    actions.className = 'game-selection-actions';
     actions.style.cssText = 'display:flex;align-items:center;justify-content:flex-end;gap:8px;';
     const guns=fighters.filter(unit=>unit.artillery);
     if (guns.length && this.actions.deployArtillery) {

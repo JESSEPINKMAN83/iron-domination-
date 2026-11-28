@@ -24,7 +24,6 @@ import { Color, Fog, MeshStandardMaterial } from 'three';
 import { betaPlayerName, fadeOutLandingMusic, showLandingScreen, startLandingMusic, type LandingIntent } from './landing';
 import { createCommanderChip, currentCommander, renderLobbyAvatar } from './identity/commander';
 import { enlistedCommander } from './identity/enlist';
-import { setFeedbackMatchMetadataProvider, showFeedbackWidget } from './feedback';
 import type { FeedbackMatchMetadata } from './backoffice';
 import { sendTelemetryEvent, trackMatchTelemetry, approximatePathLength, summarizeUnitKinds, type MatchTelemetry } from './telemetry';
 import { secureRandomUuid } from './crypto';
@@ -37,6 +36,7 @@ import { NARRATIVE_CHARACTERS_ENABLED } from './experienceFlags';
 import './setup.css';
 import './ui/gameTheme.css';
 import './mobile.css';
+import './mobilePortrait.css';
 import './durabilityPreview.css';
 import './smokePreview.css';
 import './outcomeScreen.css';
@@ -114,7 +114,7 @@ import { FirstPersonController } from './modes/firstPersonController';
 import { RtsCameraRig } from './modes/rtsCamera';
 import { RtsController } from './modes/rtsController';
 import { MobileGameControls } from './mobile/gameControls';
-import { isMobileTouchDevice, MobileLandscapeGate } from './mobile/platform';
+import { isMobileTouchDevice, MobileAppViewport } from './mobile/platform';
 import { LockstepRuntime } from './net/commands';
 import { clearActiveMultiplayerMatch, readActiveMultiplayerMatch, rememberActiveMultiplayerMatch } from './net/activeMatch';
 import { multiplayerInviteUrl, roomFromInvite } from './net/invite';
@@ -4184,7 +4184,6 @@ async function boot(settings: SkirmishSettings, flightPreview?: 'bomber' | 'hamm
       buildVersion: import.meta.env.VITE_APP_VERSION ?? '0.1.0',
     };
   };
-  setFeedbackMatchMetadataProvider(matchTelemetryMetadata);
   matchTelemetry = trackMatchTelemetry(matchTelemetryMetadata, () => summarizeCombatRankShares(sim.world.entities, localTeam));
   const firstContactGate = new FirstContactGate();
   const baseUnderAttackGate = new BaseUnderAttackGate();
@@ -4833,7 +4832,11 @@ function createGameMenu(
     label.style.cssText = 'padding:0 7px;color:#aebfba;font:10px ui-monospace,monospace;letter-spacing:.08em;';
     speedPanel.appendChild(label);
     const buttons: HTMLButtonElement[] = [];
+    const cycle = gameChromeButton(`${speedControl.get()}×`, 'Change game speed');
+    cycle.className = 'game-speed-cycle';
     const updateSelection = () => {
+      cycle.textContent = `${speedControl.get()}×`;
+      cycle.setAttribute('aria-label', `Game speed ${speedControl.get()}×. Tap to change`);
       for (const button of buttons) {
         const active = button.dataset.speed === String(speedControl.get());
         button.setAttribute('aria-pressed', String(active));
@@ -4856,6 +4859,12 @@ function createGameMenu(
       buttons.push(button);
       speedPanel.appendChild(button);
     }
+    cycle.onclick = (event) => {
+      event.preventDefault(); event.stopPropagation();
+      speedControl.set(speedControl.get() === 3 ? 1 : (speedControl.get() + 1) as 2 | 3);
+      updateSelection();
+    };
+    speedPanel.appendChild(cycle);
     updateSelection();
     speedPanel.onpointerdown = (event) => event.stopPropagation();
     speedPanel.onpointerup = (event) => event.stopPropagation();
@@ -6657,15 +6666,14 @@ async function start(): Promise<void> {
     return;
   }
   sendTelemetryEvent('session-start');
-  showFeedbackWidget();
   showHowToPlayWidget();
   if (!isPublicHost(location.hostname) && params.get('guide-preview') === '1') {
     openHowToPlay();
     return;
   }
   let inviteRoom = roomFromInvite(params);
-  const mobileLandscape = new MobileLandscapeGate();
-  mobileLandscape.activate();
+  const mobileViewport = new MobileAppViewport();
+  mobileViewport.activate();
   const settings = initialSettings(params);
   if (!isPublicHost(location.hostname) && params.get('start') === 'debrief-preview') {
     const app = document.getElementById('app');
