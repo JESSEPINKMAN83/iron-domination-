@@ -60,6 +60,7 @@ export class QuickTactic {
     canvas.style.cssText = 'width:100%;height:100%;display:block;cursor:crosshair;touch-action:none;';
     root.append(canvas);
     const bar = document.createElement('div');
+    bar.className = 'quick-tactic-toolbar';
     bar.style.cssText = 'position:absolute;left:50%;top:16px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:10px;background:#101e24f5;border:1px solid #78b99e;border-radius:6px;color:#d9f4e7;font:12px system-ui;max-width:95vw;';
     const label = document.createElement('span');
     label.textContent = `${entityIds.length} ${entityIds.length === 1 ? 'unit' : 'units'} · Draw route · Release to send · Esc cancels`;

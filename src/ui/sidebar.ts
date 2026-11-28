@@ -230,7 +230,11 @@ export class Sidebar {
     this.body = document.createElement('div');
     this.body.className = 'game-sidebar__body';
     this.body.style.cssText = 'display:grid;grid-template-columns:repeat(3,1fr);gap:6px;overflow:auto;padding-right:1px;';
-    this.root.append(this.radarWrap, this.tabs, this.body);
+    const shelf = document.createElement('div');
+    shelf.className = 'game-sidebar__shelf';
+    shelf.setAttribute('aria-label', 'Production');
+    shelf.append(this.tabs, this.body);
+    this.root.append(this.radarWrap, shelf);
     document.body.appendChild(this.root);
     this.renderTabs();
   }
@@ -513,6 +517,7 @@ export class Sidebar {
     for (const tab of ['buildings', 'defense', 'infantry', 'vehicles', 'aircraft'] as const) {
       const button = document.createElement('button');
       button.textContent = TAB_LABELS[tab];
+      if (tab === this.activeTab) this.tabs.style.setProperty('--active-tab', String(this.tabs.childElementCount));
       button.setAttribute('aria-pressed', String(tab === this.activeTab));
       button.dataset.activity = String(this.tabHasActivity(tab));
       button.style.cssText = buttonCss(tab === this.activeTab, this.tabHasActivity(tab));
@@ -825,21 +830,40 @@ export class Sidebar {
     button.setAttribute('aria-label', state.enabled ? `${label} $${cost}` : `${label} ${state.reason}`);
     button.setAttribute('aria-disabled', state.enabled ? 'false' : 'true');
     button.style.cssText = cardCss(state);
+    const activate = () => {
+      if (state.enabled) {
+        action();
+        this.lastBodyKey = '';
+      } else {
+        this.flash(state.reason || 'Unavailable');
+      }
+    };
+    let touch: { id: number; x: number; y: number } | undefined;
     button.onpointerdown = (event) => {
-      event.preventDefault();
       event.stopPropagation();
-      if (event.button === 0) {
-        if (state.enabled) {
-          action();
-          this.lastBodyKey = '';
-        } else {
-          this.flash(state.reason || 'Unavailable');
-        }
-      } else if (event.button === 2) {
+      if (event.pointerType === 'touch') {
+        // Let a finger swipe scroll the shelf. A completed tap places an order.
+        touch = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        return;
+      }
+      event.preventDefault();
+      if (event.button === 0) activate();
+      else if (event.button === 2) {
         cancel();
         this.lastBodyKey = '';
       }
     };
+    button.onpointerup = (event) => {
+      if (!touch || touch.id !== event.pointerId) return;
+      const tapped = Math.hypot(event.clientX - touch.x, event.clientY - touch.y) < 10;
+      touch = undefined;
+      event.stopPropagation();
+      if (tapped) {
+        event.preventDefault();
+        activate();
+      }
+    };
+    button.onpointercancel = () => { touch = undefined; };
     button.oncontextmenu = (event) => {
       event.preventDefault();
     };
@@ -877,7 +901,10 @@ export class Sidebar {
     meta.dataset.metaKind = kind;
     meta.style.cssText = `font-size:10px;color:${state.unaffordable ? '#ff7666' : state.enabled || state.ready ? '#9de5c4' : '#d17a65'};text-align:right;max-width:50px;overflow:hidden;text-overflow:ellipsis;`;
     meta.textContent = cardMetaText(state, cost);
-    content.append(name, meta);
+    const compactPrice = document.createElement('span');
+    compactPrice.className = 'game-command-card__price';
+    compactPrice.textContent = `$${cost}`;
+    content.append(name, compactPrice, meta);
     const unitDetail = unitCardDetail(kind);
     if (unitDetail) {
       const role = document.createElement('div');

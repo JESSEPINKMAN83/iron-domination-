@@ -1,33 +1,8 @@
-.mobile-landscape-gate {
-  position: fixed;
-  inset: 0;
-  z-index: 10000;
-  box-sizing: border-box;
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  gap: 8px;
-  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
-  background: radial-gradient(circle at center, #18201e, #050708 68%);
-  color: #eff3ea;
-  text-align: center;
-  font-family: ui-monospace, Menlo, monospace;
-}
-.mobile-landscape-gate[hidden] { display: none; }
-.mobile-landscape-gate p { margin: 8px 0 0; color: #9de5c4; font: 400 30px/1 Impact, Haettenschweiler, "Arial Narrow Bold", sans-serif; letter-spacing: .12em; }
-.mobile-landscape-gate strong { font-size: 13px; }
-.mobile-landscape-gate small { color: #9eaaa4; font-size: 11px; }
-.mobile-landscape-gate__device { width: 78px; height: 44px; padding: 4px; border: 3px solid #9de5c4; border-radius: 9px; transform: rotate(-90deg); animation: mobile-device-turn 1.8s ease-in-out infinite; }
-.mobile-landscape-gate__device span { display: block; width: 6px; height: 6px; margin: 19px 0 0 64px; border-radius: 50%; background: #9de5c4; }
-@keyframes mobile-device-turn { 0%,20% { transform:rotate(-90deg) } 65%,100% { transform:rotate(0) } }
-
-@media (orientation: landscape) {
+@media all {
   .mobile-touch-device.mobile-app-viewport .iron-landing,
   .mobile-touch-device.mobile-app-viewport .war-setup,
-  .mobile-touch-device.mobile-app-viewport .mobile-landscape-gate,
   .mobile-touch-device.mobile-app-viewport .game-menu-overlay,
-  .mobile-touch-device.mobile-app-viewport .game-help-overlay,
-  .mobile-touch-device.mobile-app-viewport .iron-feedback__overlay {
+  .mobile-touch-device.mobile-app-viewport .game-help-overlay {
     inset: auto !important;
     left: var(--mobile-app-left, 0px) !important;
     top: var(--mobile-app-top, 0px) !important;
@@ -212,7 +187,6 @@
   .war-mobile-deploy-summary span { color: var(--war-gold); font: 700 7px/1 ui-monospace,Menlo,monospace; letter-spacing: .1em; }
   .war-mobile-deploy-summary strong { overflow: hidden; color: #cbd4cf; font: 500 8px/1 ui-monospace,Menlo,monospace; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
   .war-mode-card__actions .war-button { min-height: 48px; padding: 0 7px; font-size: 9px; }
-  body:has(> .war-setup) .iron-feedback__trigger { display: none; }
 }
 
 @media (max-width: 360px) {
@@ -323,12 +297,11 @@
   .war-mobile-deploy-summary span { color: var(--war-gold); font: 700 6px/1 ui-monospace,Menlo,monospace; letter-spacing: .08em; }
   .war-mobile-deploy-summary strong { overflow: hidden; color: #cbd4cf; font: 500 7px/1 ui-monospace,Menlo,monospace; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
   .war-mode-card__actions .war-button { min-height: 42px; padding: 0 6px; font-size: 8px; }
-  body:has(> .war-setup) .iron-feedback__trigger { display: none; }
 }
 
 .mobile-game-controls { display:none; }
 
-@media (orientation: landscape) {
+@media all {
   .mobile-touch-device body { -webkit-user-select:none; user-select:none; }
   .mobile-touch-device canvas { touch-action:none; }
   .mobile-touch-device .mobile-game-controls {
@@ -653,30 +626,6 @@
     max-height:calc(100dvh - 20px) !important;
     overflow:auto !important;
   }
-  .mobile-touch-device .iron-feedback__trigger {
-    left:max(8px,env(safe-area-inset-left));
-    right:auto;
-    top:max(8px,env(safe-area-inset-top));
-    bottom:auto;
-    min-width:0;
-    min-height:32px;
-    height:32px;
-    box-sizing:border-box;
-    padding:0 10px;
-    border-color:rgba(157,229,196,.38);
-    border-radius:999px;
-    background:rgba(9,15,14,.66);
-    font:700 8px/1 Inter,ui-sans-serif,system-ui,sans-serif;
-    letter-spacing:.1em;
-    box-shadow:0 5px 18px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.08);
-    -webkit-backdrop-filter:blur(10px);
-    backdrop-filter:blur(10px);
-  }
-  .mobile-touch-device .iron-feedback__dialog { max-height:calc(100dvh - 18px); overflow:auto; padding:14px; }
-  .mobile-touch-device body:has(.war-setup) .iron-feedback__trigger {
-    left:auto;
-    right:max(8px,env(safe-area-inset-right));
-  }
   .mobile-touch-device .iron-landing__hero {
     width:min(760px,calc(100vw - 120px));
     max-height:100%;
@@ -691,7 +640,6 @@
   .mobile-touch-device .iron-landing__consent { margin-top:7px; font-size:9px; line-height:1.25; }
   .mobile-touch-device .iron-landing__cta { min-width:210px; min-height:44px; margin-top:8px; padding:9px 20px; font-size:16px; }
   .mobile-touch-device .iron-landing__fullscreen-hint { margin-top:6px; font-size:9px; }
-  .mobile-touch-device body:has(#skirmish-restart-dialog,#skirmish-help-dialog) .iron-feedback__trigger { display:none; }
   .mobile-touch-device .game-menu-overlay,
   .mobile-touch-device .game-help-overlay { padding:7px; box-sizing:border-box; }
   .mobile-touch-device .game-menu-panel {
@@ -727,3 +675,61 @@
   .mobile-touch-device .war-mode-card__actions .war-button { min-height:44px; }
   .mobile-touch-device .war-mode-card__actions { margin-top:-5px; }
 }
+
+/* Reserve space for commands instead of clipping them below a tall unit list. */
+@media all {
+  .mobile-touch-device .game-selection-bar {
+    width:94px !important;
+    grid-template-rows:auto minmax(0,1fr) auto;
+    max-height:calc(100dvh - 172px) !important;
+    overflow:visible !important;
+  }
+  .mobile-touch-device .game-selection-bar > div.game-selection-grid {
+    min-height:0;
+    grid-row:2;
+    justify-items:center;
+  }
+  .mobile-touch-device .game-selection-actions {
+    grid-row:3;
+    flex-wrap:wrap;
+    justify-content:center !important;
+    gap:4px !important;
+  }
+  .mobile-touch-device .game-selection-actions > button {
+    min-height:40px;
+    max-width:100%;
+    padding:6px !important;
+    font-size:9px !important;
+    white-space:normal;
+  }
+  .mobile-touch-device .game-selection-actions > .game-primary-action:last-child { width:100%; }
+  .mobile-touch-device .game-sidebar.is-mobile-expanded {
+    max-height:calc(100dvh - 86px - env(safe-area-inset-bottom)) !important;
+  }
+  .mobile-touch-device .game-sidebar.is-mobile-expanded .game-sidebar__body {
+    min-height:0;
+    max-height:calc(100dvh - 250px - env(safe-area-inset-bottom));
+    overflow-y:auto;
+  }
+  .mobile-build-button { bottom:max(12px,env(safe-area-inset-bottom)); }
+  .mobile-lock-button { min-height:44px !important; }
+}
+
+
+.mobile-portrait-tool, .game-speed-cycle { display:none; }
+
+.mobile-build-button svg { display:none; }
+
+@media all {
+  .mobile-touch-device [aria-label='Game speed'] { bottom:max(12px,env(safe-area-inset-bottom)) !important; }
+  .mobile-touch-device .unit-loss-feed { top:max(50px,calc(env(safe-area-inset-top) + 42px)); left:max(104px,calc(env(safe-area-inset-left) + 96px)); }
+  .mobile-touch-device .unit-loss-feed__trigger { max-width:130px; font-size:10px; }
+}
+@media (orientation: landscape) {
+  .mobile-touch-device .battle-objectives { top:max(50px,calc(env(safe-area-inset-top) + 42px)); left:250px; right:160px; max-width:none; justify-content:flex-start; }
+}
+
+.game-command-card__price { display:none; }
+
+/* Preserve the desktop/landscape flex layout around the mobile shelf. */
+.game-sidebar__shelf { display:contents; }

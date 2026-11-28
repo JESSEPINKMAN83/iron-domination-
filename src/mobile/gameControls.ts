@@ -33,6 +33,7 @@ export class MobileGameControls {
   private readonly speedButton: HTMLButtonElement;
   private readonly resetSpeedHold: () => void;
   private readonly resetJoystick: () => void;
+  private readonly intelButton: HTMLButtonElement;
   private lastState = '';
   private firstPerson = false;
 
@@ -55,12 +56,20 @@ export class MobileGameControls {
     };
     this.buildButton = button('BUILD', 'Open construction and production');
     this.buildButton.classList.add('mobile-build-button');
+    this.buildButton.innerHTML = utilityButtonMarkup('build', 'BUILD');
     this.buildButton.onclick = () => {
+      this.setUtilityPanel();
       const open = this.sidebar.toggleMobileExpanded();
       this.buildButton.classList.toggle('is-active', open);
-      this.buildButton.textContent = open ? 'CLOSE' : 'BUILD';
+      this.buildButton.innerHTML = utilityButtonMarkup('build', open ? 'CLOSE' : 'BUILD');
+      this.buildButton.setAttribute('aria-expanded', String(open));
     };
-    this.rts.append(this.buildButton);
+    this.buildButton.setAttribute('aria-expanded', 'false');
+    this.intelButton = button('INTEL', 'Show objectives and unit losses');
+    this.intelButton.classList.add('mobile-intel-button', 'mobile-portrait-tool');
+    this.intelButton.innerHTML = utilityButtonMarkup('intel', 'OBJECTIVES');
+    this.intelButton.onclick = () => this.setUtilityPanel('intel');
+    this.rts.append(this.buildButton, this.intelButton);
 
     this.fps = div('mobile-game-controls__fps');
     const joystick = createJoystick((throttle, turn) => this.input.setMobileDrive({ throttle, turn }));
@@ -138,17 +147,41 @@ export class MobileGameControls {
       this.input.resetMobileDrive();
     }
     if (state.firstPerson) {
+      this.setUtilityPanel();
+      this.sidebar.setMobileExpanded(false);
       this.buildButton.classList.remove('is-active');
-      this.buildButton.textContent = 'BUILD';
+      this.buildButton.innerHTML = utilityButtonMarkup('build', 'BUILD');
+      this.buildButton.setAttribute('aria-expanded', 'false');
+    }
+  }
+
+  private setUtilityPanel(panel?: 'intel'): void {
+    const root = document.documentElement;
+    const open = panel === 'intel' && !root.classList.contains('mobile-intel-open');
+    root.classList.toggle('mobile-intel-open', open);
+    this.intelButton.classList.toggle('is-active', open);
+    this.intelButton.setAttribute('aria-expanded', String(open));
+    if (panel) {
+      this.sidebar.setMobileExpanded(false);
+      this.buildButton.classList.remove('is-active');
+      this.buildButton.innerHTML = utilityButtonMarkup('build', 'BUILD');
+      this.buildButton.setAttribute('aria-expanded', 'false');
     }
   }
 
 }
 
+function utilityButtonMarkup(kind: 'build' | 'intel', label: string): string {
+  const path = kind === 'build'
+      ? '<path d="M4 21V7h10v14M14 12h6v9M8 3h6v4M7 11h4M7 15h4M2 21h20"/>'
+      : '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v1"/>';
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg><span>${label}</span>`;
+}
+
 function modeButtonMarkup(firstPerson: boolean): string {
   return firstPerson
     ? '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4.5 5.5h15v13h-15zM9.5 5.5v13M14.5 5.5v13M4.5 10h15M4.5 14.5h15"/></svg><span>STRATEGY</span>'
-    : '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg><span>CONTROL</span>';
+    : '<svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v5M12 16.5v5M2.5 12h5M16.5 12h5"/></svg><span>DRIVE UNIT</span>';
 }
 
 function div(className: string): HTMLDivElement {

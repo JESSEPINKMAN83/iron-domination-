@@ -104,8 +104,8 @@
 .game-command-card__copy { grid-template-columns: minmax(0,1fr) !important; gap: 2px !important; align-content: start; padding: 6px 7px 5px; }
 .game-command-card__copy > div:first-child { font-size: 11px !important; font-weight: 600; line-height: 1.2 !important; }
 .game-command-card__copy [data-meta-kind] { text-align: left !important; max-width: none !important; font-size: 10px !important; white-space: nowrap; }
-.game-command-card__copy > div:nth-child(3) { font-size: 8px !important; color: var(--game-muted) !important; }
-.game-command-card__copy > div:nth-child(4) { height: 5px !important; gap: 3px !important; }
+.game-command-card__copy > div:nth-of-type(3) { font-size: 8px !important; color: var(--game-muted) !important; }
+.game-command-card__copy > div:nth-of-type(4) { height: 5px !important; gap: 3px !important; }
 /* Model-derived portraits are already framed. Preserve their full silhouettes and faction colors. */
 .game-thumbnail {
   min-height: 0 !important;
