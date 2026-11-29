@@ -18,6 +18,20 @@ afterEach(() => {
 });
 
 describe('multiplayer relay', () => {
+  it('preserves all new real-place map selections when hosting', async () => {
+    const port = await availablePort();
+    children.push(spawn(process.execPath, ['server/multiplayer-server.mjs'], {
+      cwd: process.cwd(), env: { ...process.env, PORT: String(port), MEMBER_AUTH: 'log' }, stdio: 'ignore',
+    }));
+    await waitForHealth(port);
+    for (const mapId of ['wadi-rum','monument-valley','cappadocia','lauterbrunnen','suez','manhattan']) {
+      const socket = await connect(port);
+      socket.send(JSON.stringify({type:'host', requestId:mapId, name:'Map tester', settings:{mapId,seed:1337}}));
+      const session = await nextMessage(socket, message => message.type === 'session');
+      expect(session.room.mapId).toBe(mapId);
+    }
+  }, 5000);
+
   it('accepts an allowed browser origin when the configured URL has a trailing slash', async () => {
     const port = await availablePort();
     const allowedOrigin = 'https://euphonious-manatee-c00a85.netlify.app';

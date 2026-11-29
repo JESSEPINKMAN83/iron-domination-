@@ -288,7 +288,7 @@ function rockGeometry(rng: () => number, flatten: number, style: Heightfield['ki
     pos.setXYZ(i, pos.getX(i) * k, pos.getY(i) * k * flatten, pos.getZ(i) * k);
   }
   rock.computeVertexNormals();
-  const color = style === 'natanz' ? '#9a9080' : style === 'crater-oasis' ? '#a7825c' : style === 'frostbite-pass' ? '#9aa3a8' : '#6c665d';
+  const color = style === 'wadi-rum' ? '#bc7859' : style === 'natanz' ? '#9a9080' : style === 'crater-oasis' ? '#a7825c' : style === 'frostbite-pass' ? '#9aa3a8' : '#6c665d';
   return paint(rock, new Color(color));
 }
 
@@ -322,6 +322,12 @@ export const VEGETATION_COUNTS = {
     shrub: 300,
     fallenLog: 20,
   },
+  'monument-valley': { acacia: 12, palm: 0, snag: 10, shrub: 130, fallenLog: 0 },
+  cappadocia: { acacia: 20, palm: 0, snag: 25, shrub: 190, fallenLog: 0 },
+  suez: { acacia: 28, palm: 40, snag: 10, shrub: 140, fallenLog: 0 },
+  lauterbrunnen: { cypress: 0, pine: 350, oak: 220, olive: 0, snag: 30, shrub: 260, fallenLog: 15 },
+  manhattan: { cypress: 0, pine: 0, oak: 85, olive: 0, snag: 0, shrub: 55, fallenLog: 0 },
+  'wadi-rum': { acacia: 24, palm: 0, snag: 16, shrub: 180, fallenLog: 0 },
   // Natanz: open high desert with saltbush, tamarisk snags and a few acacias.
   natanz: {
     acacia: 60,
@@ -344,13 +350,13 @@ function scatterDefs(kind: Heightfield['kind'], rng: () => number): ScatterDef[]
   // Natanz reuses the arid geometry palette with its own, sparser counts.
   const look: Heightfield['kind'] = isDesertKind(kind) ? 'crater-oasis' : kind;
   // The Golan is famous for its basalt boulder fields.
-  const rocks = isDesertKind(kind) ? 1.45 : kind === 'frostbite-pass' ? 1.25 : 1.6;
+  const rocks = kind === 'manhattan' ? 0 : kind === 'wadi-rum' ? 0.9 : isDesertKind(kind) ? 1.45 : kind === 'frostbite-pass' ? 1.25 : 1.6;
   const commonRocks: ScatterDef[] = [
-    { name: 'rock-a', geometry: rockGeometry(rng, 0.72, kind === 'natanz' ? kind : look), count: Math.round(800 * rocks), scaleMin: 0.5, scaleMax: 1.9, maxSlope: 0.9, isTree: false, isVegetation: false },
-    { name: 'rock-b', geometry: rockGeometry(rng, 0.45, kind === 'natanz' ? kind : look), count: Math.round(700 * rocks), scaleMin: 0.4, scaleMax: 1.5, maxSlope: 0.9, isTree: false, isVegetation: false },
+    { name: 'rock-a', geometry: rockGeometry(rng, 0.72, kind === 'natanz' || kind === 'wadi-rum' ? kind : look), count: Math.round(800 * rocks), scaleMin: 0.5, scaleMax: 1.9, maxSlope: 0.9, isTree: false, isVegetation: false },
+    { name: 'rock-b', geometry: rockGeometry(rng, 0.45, kind === 'natanz' || kind === 'wadi-rum' ? kind : look), count: Math.round(700 * rocks), scaleMin: 0.4, scaleMax: 1.5, maxSlope: 0.9, isTree: false, isVegetation: false },
   ];
-  if (kind === 'crater-oasis' || kind === 'natanz') {
-    const counts = VEGETATION_COUNTS[kind];
+  if (isDesertKind(kind)) {
+    const counts = VEGETATION_COUNTS[kind as 'crater-oasis' | 'natanz' | 'wadi-rum' | 'monument-valley' | 'cappadocia' | 'suez'];
     return ([
       { name: 'acacia', geometry: acaciaGeometry(rng), count: counts.acacia, scaleMin: 0.76, scaleMax: 1.35, maxSlope: 0.48, isTree: true, isVegetation: true },
       { name: 'date-palm', geometry: datePalmGeometry(rng), count: counts.palm, scaleMin: 0.78, scaleMax: 1.2, maxSlope: 0.4, isTree: true, isVegetation: true },
@@ -371,7 +377,7 @@ function scatterDefs(kind: Heightfield['kind'], rng: () => number): ScatterDef[]
       ...commonRocks,
     ];
   }
-  const counts = VEGETATION_COUNTS.highlands;
+  const counts = VEGETATION_COUNTS[kind === 'lauterbrunnen' || kind === 'manhattan' ? kind : 'highlands'];
   return [
     { name: 'highland-cypress', geometry: cypressGeometry(rng), count: counts.cypress, scaleMin: 0.7, scaleMax: 1.3, maxSlope: 0.52, isTree: true, isVegetation: true },
     { name: 'highland-pine', geometry: pineGeometry(kind), count: counts.pine, scaleMin: 0.68, scaleMax: 1.36, maxSlope: 0.52, isTree: true, isVegetation: true },
@@ -595,6 +601,7 @@ export function buildScatter(
       const x = (rng() * 2 - 1) * bound;
       const z = (rng() * 2 - 1) * bound;
       const h = sampleHeight(hf, x, z);
+      if (kind === 'manhattan' && (Math.abs(x/hf.size) > .11 || Math.abs(z/hf.size) > .19)) continue;
       if (hf.terrainAdvantages?.roads[terrainCell(hf,x,z)]) continue;
       const nearShore = kind === 'highlands' && !def.isTree && h >= hf.waterLevel + 0.45 && h < hf.waterLevel + 0.9;
       if (h < hf.waterLevel + 0.9 && !nearShore) continue;
@@ -728,7 +735,7 @@ function createGroundTufts(hf: Heightfield, seed: number, macro?: MacroTintMap):
     ) / 1.8;
     if (slope > 0.55) continue;
     const macroColor = sampleMacroTint(macro, x, z);
-    const base = hf.kind === 'natanz' ? new Color('#b9ad8c') : isDesertKind(hf.kind) ? new Color('#c0a465') : hf.kind === 'frostbite-pass' ? new Color('#d2dfdc') : new Color('#7f9a5c');
+    const base = hf.kind === 'wadi-rum' ? new Color('#ca9168') : hf.kind === 'natanz' ? new Color('#b9ad8c') : isDesertKind(hf.kind) ? new Color('#c0a465') : hf.kind === 'frostbite-pass' ? new Color('#d2dfdc') : new Color('#7f9a5c');
     base.multiply(macroColor).multiplyScalar(0.86 + rng() * 0.24);
     result.push({ x, y: h + 0.02, z, rotY: rng() * Math.PI * 2, scale: 0.82 + rng() * 0.72, tint: base });
   }

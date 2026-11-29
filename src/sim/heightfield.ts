@@ -1,3 +1,5 @@
+import { isRealPlace, realPlaceHeight, cityBlockAt, type RealPlaceKind } from './realPlaces';
+import { wadiRumHeight } from './wadiRum';
 import { initializeTerrainAdvantages } from './terrainAdvantages';
 // Terrain data generation: heights, walkability, splat weights, ore fields.
 // Fully deterministic from the map seed. No rendering dependencies.
@@ -13,11 +15,11 @@ export function oreFieldCapacity(field: OreField): number {
   return Math.round(field.radius * field.radius * 15 * (field.richness ?? 1));
 }
 
-export type MapKind = 'highlands' | 'crater-oasis' | 'frostbite-pass' | 'natanz';
+export type MapKind = 'highlands' | 'crater-oasis' | 'frostbite-pass' | 'natanz' | 'wadi-rum' | RealPlaceKind;
 
 /** Maps that share the arid desert look (textures, vegetation, dust). */
 export function isDesertKind(kind: MapKind | undefined): boolean {
-  return kind === 'crater-oasis' || kind === 'natanz';
+  return kind === 'crater-oasis' || kind === 'natanz' || kind === 'wadi-rum' || kind === 'monument-valley' || kind === 'cappadocia' || kind === 'suez';
 }
 
 export interface MapConfig {
@@ -44,6 +46,7 @@ export interface OreField {
 }
 
 export interface Heightfield {
+  terrainLayout?: TerrainLayout;
   terrainAdvantages?: { roads: Uint8Array; woodland: Uint8Array; sight: Float32Array };
   kind: MapKind;
   cells: number;
@@ -202,6 +205,10 @@ export function generateHeightfield(cfg: MapConfig): Heightfield {
         const frozenBasin = smoothstep(size * 0.19, size * 0.05, Math.hypot(wx, wz - size * 0.04));
         const northShelf = smoothstep(size * 0.46, size * 0.18, Math.abs(wz - size * 0.3));
         h += (ridgeA * 26.0 + ridgeB * 24.0 + northShelf * 6.0 - pass * 16.0 - frozenBasin * 18.0) * reliefScale;
+      } else if (isRealPlace(kind)) {
+        h = realPlaceHeight(kind, wx / size, wz / size, continent, rolling, waterLevel, reliefScale);
+      } else if (kind === 'wadi-rum') {
+        h = wadiRumHeight(wx / size, wz / size, continent, rolling, waterLevel, reliefScale);
       } else if (kind === 'natanz') {
         // Natanz plateau: a raised central mesa reached by four ramps, Karkas
         // foothills framing the edge midpoints between bases, and dry wadis.
@@ -277,6 +284,12 @@ export function generateHeightfield(cfg: MapConfig): Heightfield {
       if (found) oreFields.push(found);
       if (oreFields.length >= cfg.oreFieldCount) break;
     }
+  } else if (kind === 'wadi-rum') {
+    for (const [ax, az] of [[-.32,-.32],[.32,.32],[-.32,.32],[.32,-.32],[0,-.12],[0,.14],[-.34,0],[.34,0]]) {
+      const found = findOreSpotNear(heights, samples, cellSize, size, waterLevel, ax * size, az * size, rng, oreFields, minSpacing * .72, kind);
+      if (found) oreFields.push(found);
+      if (oreFields.length >= cfg.oreFieldCount) break;
+    }
   } else if (kind === 'frostbite-pass') {
     const anchors = [
       [-0.36, -0.34],
@@ -299,6 +312,8 @@ export function generateHeightfield(cfg: MapConfig): Heightfield {
     const z = (rng() * 1.4 - 0.7) * half;
     const h = sampleHeightData(heights, samples, cellSize, x, z);
     if (h < waterLevel + 1.2) continue;
+    if (isRealPlace(kind) && h > waterLevel + 24) continue;
+    if (kind === 'manhattan' && layout === 'classic' && cityBlockAt(x/size,z/size,cellSize/size*3)) continue;
     const sx = Math.abs(sampleHeightData(heights, samples, cellSize, x + 3, z) - sampleHeightData(heights, samples, cellSize, x - 3, z)) / 6;
     const sz = Math.abs(sampleHeightData(heights, samples, cellSize, x, z + 3) - sampleHeightData(heights, samples, cellSize, x, z - 3)) / 6;
     if (Math.max(sx, sz) > 0.22) continue;
@@ -346,6 +361,13 @@ export function generateHeightfield(cfg: MapConfig): Heightfield {
         adjustedRockW = Math.min(adjustedRockW, smoothstep(0.62, 1.05, slope) * 0.7);
         adjustedRockW = Math.max(adjustedRockW, boulders * 0.4);
         dirtW *= 0.4;
+      } else if (kind === 'manhattan' && layout === 'classic') {
+        const park = Math.abs(wx/size)<.12 && Math.abs(wz/size)<.21;
+        adjustedRockW = cityBlockAt(wx/size,wz/size) ? 1 : 0;
+        dirtW = park ? .06 : 1;
+      } else if (kind === 'wadi-rum' || kind === 'monument-valley' || kind === 'cappadocia') {
+        adjustedRockW = Math.max(rockW, smoothstep(20, 55, hC - waterLevel) * .65);
+        dirtW = Math.max(dirtW, .18 + patch * .22);
       } else if (kind === 'natanz') {
         const r = Math.hypot(wx, wz);
         const mesaRim = smoothstep(size * 0.11, size * 0.17, r) * smoothstep(size * 0.25, size * 0.19, r);
@@ -389,13 +411,14 @@ export function generateHeightfield(cfg: MapConfig): Heightfield {
         Math.abs(h11 - h10),
         Math.abs(h11 - h01),
       );
-      const blocked = maxEdgeRise > cellSize * MAX_WALKABLE_EDGE_GRADE || center < waterLevel + 0.25;
+      const cityBlock = kind === 'manhattan' && layout === 'classic' && cityBlockAt(((cx+.5)*cellSize-half)/size,((cy+.5)*cellSize-half)/size,cellSize/size*2);
+      const blocked = cityBlock || maxEdgeRise > cellSize * MAX_WALKABLE_EDGE_GRADE || center < waterLevel + 0.25;
       walkable[cy * cells + cx] = blocked ? 0 : 1;
     }
   }
 
   if ((cfg.oreRichness ?? 1) > 1) for (const field of oreFields) field.richness = cfg.oreRichness;
-  const hf: Heightfield = { kind, cells, cellSize, size, samples, waterLevel, maxHeight, heights, walkable, splat, oreFields };
+  const hf: Heightfield = { kind, terrainLayout: layout, cells, cellSize, size, samples, waterLevel, maxHeight, heights, walkable, splat, oreFields };
   initializeTerrainAdvantages(hf, seed);
   return hf;
 }

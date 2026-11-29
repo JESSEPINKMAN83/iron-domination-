@@ -902,3 +902,19 @@
 .war-army-row__select--doctrine[data-doctrine="drone-network"] { border-color:#d4b641;color:#f3d975; }
 
 .war-army-row__select--doctrine[data-doctrine="expeditionary-force"] { border-color:#a794cf;color:#d2c4f3; }
+
+.war-map-selector { min-width:0; }
+.war-map-selector select {
+  width:100%; min-height:48px; padding:0 12px; box-sizing:border-box;
+  border:1px solid #557065; border-radius:9px; background:#101c1e; color:#e6f1e9;
+  font:500 16px/1.2 -apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  color-scheme:dark; cursor:pointer;
+}
+.war-map-selector select:focus-visible { outline:2px solid #9de5c4; outline-offset:2px; }
+.war-map-selector select:disabled { opacity:.55; cursor:default; }
+.war-map-selector__description { margin:6px 0 0; color:#a6b8af; font:12px/1.45 system-ui,sans-serif; }
+.war-lobby__room-setting > .war-map-selector { width:100%; }
+.war-settings-grid > .war-map-selector { grid-column:1 / -1; }
+@media (min-width:701px) {
+  .war-settings-grid:has(> .war-map-selector) { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}

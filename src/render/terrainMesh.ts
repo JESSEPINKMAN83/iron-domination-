@@ -1,3 +1,4 @@
+import { createCityBlocks } from './cityBlocks';
 import { terrainLodIndices, terrainDetailStep } from './terrainLod';
 import { terrainCell } from '../sim/terrainAdvantages';
 // Builds the chunked terrain mesh with a splat-mapped standard material
@@ -184,6 +185,7 @@ export class TerrainView {
     skirt.castShadow = false;
     skirt.matrixAutoUpdate = false;
     this.group.add(skirt);
+    if (hf.kind === 'manhattan' && hf.terrainLayout === 'classic') this.group.add(createCityBlocks(hf));
     this.overlayGroup.visible = false;
     this.overlayGroup.renderOrder = 100;
     this.oreGlowGroup.renderOrder = 22;
@@ -695,7 +697,7 @@ function createSplatMaterial(
     shader.uniforms.uMacroTint = { value: macroTint.texture };
     shader.uniforms.uTiling = { value: tiling };
     // Golan only: Mount Hermon's summit carries snow above a relative height.
-    const snowStart = hf.kind === 'highlands' ? Math.max(hf.waterLevel + 40, hf.maxHeight * 0.66) : 1e6;
+    const snowStart = (hf.kind === 'highlands' || hf.kind === 'lauterbrunnen') ? Math.max(hf.waterLevel + 40, hf.maxHeight * 0.66) : 1e6;
     shader.uniforms.uSnowLine = { value: new Vector2(snowStart, snowStart + Math.max(8, hf.maxHeight * 0.14)) };
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n        varying float vTerrainY;')
@@ -739,6 +741,9 @@ function createSplatMaterial(
 }
 
 function terrainTextureStyle(hf: Heightfield): TerrainTextureStyle {
+  if (hf.kind === 'wadi-rum' || hf.kind === 'monument-valley') return 'wadi';
+  if (hf.kind === 'cappadocia') return 'plateau';
+  if (hf.kind === 'manhattan') return 'urban';
   if (hf.kind === 'natanz') return 'plateau';
   if (isDesertKind(hf.kind)) return 'desert';
   if (hf.kind === 'frostbite-pass') return 'snow';

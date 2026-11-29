@@ -5,7 +5,7 @@ import { mulberry32, fbm2 } from '../sim/noise';
 import { isDesertKind, sampleHeight, type Heightfield } from '../sim/heightfield';
 
 type Painter = (ctx: CanvasRenderingContext2D, rng: () => number, size: number) => void;
-export type TerrainTextureStyle = 'temperate' | 'desert' | 'snow' | 'plateau';
+export type TerrainTextureStyle = 'temperate' | 'desert' | 'snow' | 'plateau' | 'wadi' | 'urban';
 
 export interface MacroTintMap {
   texture: CanvasTexture;
@@ -69,6 +69,12 @@ function blotches(
 
 export function createGrassTexture(style: TerrainTextureStyle = 'temperate'): CanvasTexture {
   return makeTexture(512, 101 + styleSeed(style), (ctx, rng, s) => {
+    if (style === 'wadi') {
+      ctx.fillStyle = '#c4865c'; ctx.fillRect(0, 0, s, s);
+      blotches(ctx, rng, s, 28, ['#d99c6c', '#b77550', '#e0ae7c'], 18, 52, .17);
+      speckle(ctx, rng, s, 22000, ['#ce9265', '#b67c55', '#e6b884', '#a26848']);
+      return;
+    }
     if (style === 'plateau') {
       // Iranian high plateau: pale grey-beige gravel desert.
       ctx.fillStyle = '#b3a487';
@@ -142,6 +148,17 @@ export function createGrassTexture(style: TerrainTextureStyle = 'temperate'): Ca
 
 export function createDirtTexture(style: TerrainTextureStyle = 'temperate'): CanvasTexture {
   return makeTexture(512, 202 + styleSeed(style), (ctx, rng, s) => {
+    if (style === 'urban') {
+      ctx.fillStyle = '#747d80'; ctx.fillRect(0,0,s,s);
+      speckle(ctx,rng,s,15000,['#8b9495','#606a6c','#a1a8a8']);
+      return;
+    }
+    if (style === 'wadi') {
+      ctx.fillStyle = '#d49a6a'; ctx.fillRect(0, 0, s, s);
+      blotches(ctx, rng, s, 32, ['#dfa976', '#bd845a', '#e7b484'], 12, 38, .2);
+      speckle(ctx, rng, s, 21000, ['#dca775', '#bc8259', '#efc394']);
+      return;
+    }
     if (style === 'plateau') {
       ctx.fillStyle = '#9a8b72';
       ctx.fillRect(0, 0, s, s);
@@ -191,6 +208,16 @@ export function createDirtTexture(style: TerrainTextureStyle = 'temperate'): Can
 
 export function createRockTexture(style: TerrainTextureStyle = 'temperate'): CanvasTexture {
   return makeTexture(512, 303 + styleSeed(style), (ctx, rng, s) => {
+    if (style === 'wadi') {
+      ctx.fillStyle = '#a86f53'; ctx.fillRect(0, 0, s, s);
+      blotches(ctx, rng, s, 24, ['#bf8460', '#925b48', '#d09c73'], 16, 44, .2);
+      speckle(ctx, rng, s, 19000, ['#b77e5c', '#86553f', '#dda77c']);
+      for (let y = 8; y < s; y += 12 + rng() * 17) {
+        ctx.fillStyle = rng() > .5 ? '#d7a17a33' : '#754a382b';
+        ctx.fillRect(0, y, s, 1 + rng() * 3);
+      }
+      return;
+    }
     if (style === 'plateau') {
       ctx.fillStyle = '#8c8377';
       ctx.fillRect(0, 0, s, s);
@@ -233,7 +260,7 @@ export function createRockTexture(style: TerrainTextureStyle = 'temperate'): Can
 }
 
 function styleSeed(style: TerrainTextureStyle): number {
-  return style === 'desert' ? 1000 : style === 'snow' ? 2000 : style === 'plateau' ? 3000 : 0;
+  return style === 'urban' ? 5000 : style === 'wadi' ? 4000 : style === 'desert' ? 1000 : style === 'snow' ? 2000 : style === 'plateau' ? 3000 : 0;
 }
 
 /** A seeded, map-scale colour field. Neutral is encoded at 128; the shader
@@ -245,7 +272,7 @@ export function createMacroTintMap(hf: Heightfield, seed: number): MacroTintMap 
   const ctx = canvas.getContext('2d');
   if (!ctx) throw new Error('2d canvas context unavailable');
   const image = ctx.createImageData(size, size);
-  const style: TerrainTextureStyle = hf.kind === 'natanz' ? 'plateau' : isDesertKind(hf.kind) ? 'desert' : hf.kind === 'frostbite-pass' ? 'snow' : 'temperate';
+  const style: TerrainTextureStyle = hf.kind === 'manhattan' ? 'urban' : hf.kind === 'wadi-rum' || hf.kind === 'monument-valley' ? 'wadi' : hf.kind === 'cappadocia' ? 'plateau' : hf.kind === 'natanz' ? 'plateau' : isDesertKind(hf.kind) ? 'desert' : hf.kind === 'frostbite-pass' ? 'snow' : 'temperate';
   for (let py = 0; py < size; py++) {
     const v = py / (size - 1);
     const z = (v - 0.5) * hf.size;
@@ -289,6 +316,7 @@ export function macroTintFactors(
   moisture: number,
 ): readonly [number, number, number] {
   const n = (broad - 0.5) * 0.44 + (variation - 0.5) * 0.13;
+  if (style === 'wadi') return [1 + n * .8, 1 + n * .55, 1 + n * .3];
   if (style === 'desert') return [1 + n * 1.08, 1 + n * 0.68, 1 + n * 0.2 - moisture * 0.065];
   if (style === 'plateau') return [1 + n * 0.82, 1 + n * 0.74, 1 + n * 0.58];
   if (style === 'snow') return [1 + n * 0.38, 1 + n * 0.66, 1 + n * 1.02 + moisture * 0.04];
