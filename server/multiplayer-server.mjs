@@ -795,7 +795,7 @@ function normalizeTerrainRelief(value, mapId = 'highlands') {
 }
 
 function normalizeMapId(value) {
-  return value === 'crater-oasis' || value === 'frostbite-pass' || value === 'natanz' ? value : 'highlands';
+  return ['highlands','crater-oasis','frostbite-pass','natanz','wadi-rum','monument-valley','cappadocia','lauterbrunnen','suez','manhattan'].includes(value) ? value : 'highlands';
 }
 
 function normalizeMapSize(value) {

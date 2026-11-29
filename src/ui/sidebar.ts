@@ -1386,7 +1386,11 @@ export class Sidebar {
         let r = 38 + dirt * 36 + ore * 48 + rock * 14;
         let g = 72 + dirt * 8 + ore * 28 + rock * -4;
         let b = 38 + dirt * 4 + ore * 12 + rock * 14;
-        if (this.hf.kind === 'natanz') {
+        if (this.hf.kind === 'wadi-rum') {
+          r = 172 + dirt * 28 + ore * 38 + rock * -18;
+          g = 104 + dirt * 22 + ore * 40 + rock * -16;
+          b = 68 + dirt * 10 + ore * 6 + rock * -8;
+        } else if (this.hf.kind === 'natanz') {
           r = 150 + dirt * 18 + ore * 44 + rock * -10;
           g = 138 + dirt * 14 + ore * 26 + rock * -8;
           b = 110 + dirt * 8 + ore * 4 + rock * -4;

@@ -53,7 +53,6 @@ import {
   DEFAULT_ORE_AMOUNT,
   DEFAULT_MAP_ID,
   DEFAULT_MAP_SIZE,
-  MAP_IDS,
   MAP_PRESETS,
   MAP_SIZE_IDS,
   MAP_SIZE_PRESETS,
@@ -113,6 +112,7 @@ import { createDestructionPreviewPanel, isDestructionPreviewQuery } from './matc
 import { FirstPersonController } from './modes/firstPersonController';
 import { RtsCameraRig } from './modes/rtsCamera';
 import { RtsController } from './modes/rtsController';
+import { createMapSelector } from './ui/mapSelector';
 import { MobileGameControls } from './mobile/gameControls';
 import { isMobileTouchDevice, MobileAppViewport } from './mobile/platform';
 import { LockstepRuntime } from './net/commands';
@@ -329,9 +329,7 @@ const PERSONALITY_DESCRIPTIONS: Record<Personality, string> = {
   rusher: 'Cuts economy corners and attacks early with smaller squads.',
   balanced: 'Mixes economy, tech, and attacks for the default skirmish rhythm.',
 };
-const MAP_DESCRIPTIONS: Record<MapId, string> = Object.fromEntries(
-  MAP_IDS.map((id) => [id, MAP_PRESETS[id].description]),
-) as Record<MapId, string>;
+
 const MAP_SIZE_DESCRIPTIONS: Record<MapSize, string> = Object.fromEntries(
   MAP_SIZE_IDS.map((id) => [id, MAP_SIZE_PRESETS[id].description]),
 ) as Record<MapSize, string>;
@@ -357,9 +355,6 @@ function escapeLobbyText(value: string): string {
   })[character] ?? character);
 }
 
-function mapChoiceLabel(id: MapId): string {
-  return MAP_PRESETS[id].shortLabel;
-}
 
 function renderLobbyMapPreview(
   root: HTMLDivElement,
@@ -795,7 +790,7 @@ function showSetupScreen(defaults: SkirmishSettings, options: { intent?: Landing
     let spawnDragLocked = false;
     let reliefCustomized = false;
     let previousMapId = defaults.mapId;
-    const mapChoice = createSegmentedControl('Map', MAP_IDS, defaults.mapId, MAP_DESCRIPTIONS, mapChoiceLabel, (mapId) => {
+    const mapChoice = createMapSelector(defaults.mapId, (mapId) => {
       if (mapId !== previousMapId && !reliefCustomized) terrainReliefInput.value = String(defaultTerrainRelief(mapId));
       previousMapId = mapId;
       refresh();
@@ -1870,22 +1865,15 @@ function createRoomLobbyView(
   reliefSetting.choices.classList.add('war-lobby__ore-controls');
   const combatSetting = createRoomSetting('COMBAT MODE');
   combatSetting.root.classList.add('war-lobby__room-setting--combat');
-  const mapButtons = new Map<MapId, HTMLButtonElement>();
   const sizeButtons = new Map<MapSize, HTMLButtonElement>();
   const aiButtons = new Map<Difficulty, HTMLButtonElement>();
   const combatButtons = new Map<CombatMode, HTMLButtonElement>();
-  for (const mapId of MAP_IDS) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = MAP_PRESETS[mapId].shortLabel;
-    button.onclick = () => client.updateSettings(latestRoom.code, session.player.id, {
-      ...settings(),
-      mapId,
-      terrainRelief: defaultTerrainRelief(mapId),
+  const roomMapChoice = createMapSelector(sanitizeMapId(latestRoom.mapId) ?? DEFAULT_MAP_ID, mapId => {
+    client.updateSettings(latestRoom.code, session.player.id, {
+      ...settings(), mapId, terrainRelief: defaultTerrainRelief(mapId),
     });
-    mapButtons.set(mapId, button);
-    mapSetting.choices.appendChild(button);
-  }
+  });
+  mapSetting.root.replaceChildren(roomMapChoice.root);
   for (const mapSize of MAP_SIZE_IDS) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -2329,10 +2317,8 @@ function createRoomLobbyView(
     }
     const roomMapId = sanitizeMapId(room.mapId) ?? DEFAULT_MAP_ID;
     const roomMapSize = sanitizeMapSize(room.mapSize) ?? DEFAULT_MAP_SIZE;
-    for (const [mapId, button] of mapButtons) {
-      button.classList.toggle('is-active', mapId === roomMapId);
-      button.disabled = !isHost || room.status !== 'waiting';
-    }
+    roomMapChoice.setValue(roomMapId);
+    roomMapChoice.setDisabled(!isHost || room.status !== 'waiting');
     for (const [mapSize, button] of sizeButtons) {
       button.classList.toggle('is-active', mapSize === roomMapSize);
       button.disabled = !isHost || room.status !== 'waiting';
