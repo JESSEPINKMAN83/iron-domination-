@@ -1,3 +1,4 @@
+import { cityInfantrySurface } from './bellavista';
 import { hasUnitUpgrade } from './upgrades';
 import { groundSpeedMultiplier } from './terrainAdvantages';
 import { oreFieldCapacity } from './heightfield';
@@ -1153,6 +1154,9 @@ export function stepSim(sim: GameSim, hf: Heightfield, dt: number): void {
         : moveYaw;
     }
     transform.y = sampleHeight(hf, transform.x, transform.z);
+    if (hf.townRoofs && entity.selectable?.type === 'infantry' && !hasUnitUpgrade(entity, 'combat-bike')) {
+      transform.y += cityInfantrySurface(hf.townRoofs,transform.x,transform.z) ?? 0;
+    }
     if (entity.selectable?.type === 'infantry') {
       const stance = entity.infantryStance ??= { height: 0, velocity: 0, jumpHeld: false, crouch: 0 };
       const climb = entity.playerControlled?.climb ?? 0;
@@ -1217,22 +1221,32 @@ function integrateGroundDisplacement(
   const displacementX = (velocity.x + (momentum?.x ?? 0)) * dt;
   const displacementZ = (velocity.z + (momentum?.z ?? 0)) * dt;
   const steps = Math.max(1, Math.ceil(Math.hypot(displacementX, displacementZ) / (sim.nav.cellSize * 0.45)));
+  const roofs = entity.selectable?.type === 'infantry' && !hasUnitUpgrade(entity,'combat-bike') ? hf.townRoofs : undefined;
+  const passable = (x:number,z:number):boolean => {
+    if (roofs) {
+      const from = cityInfantrySurface(roofs,transform.x,transform.z);
+      const to = cityInfantrySurface(roofs,x,z);
+      if (from !== undefined || to !== undefined) {
+        // Only allow entry from the foot of the stairs. A roof edge is not a shortcut to street level.
+        return (from !== undefined || !!entity.playerControlled) && Math.abs((to ?? 0)-(from ?? 0)) <= 0.65;
+      }
+    }
+    const cell=sim.nav.worldToCell(x,z);
+    return sim.nav.isWalkableCell(cell.x,cell.y) || boostedTerrainPassable(sim,hf,entity,x,z);
+  };
   for (let step = 0; step < steps; step++) {
     const nextX = transform.x + displacementX / steps;
     const nextZ = transform.z + displacementZ / steps;
-    const cell = sim.nav.worldToCell(nextX, nextZ);
-    if (sim.nav.isWalkableCell(cell.x, cell.y) || boostedTerrainPassable(sim, hf, entity, nextX, nextZ)) {
+    if (passable(nextX,nextZ)) {
       transform.x = nextX;
       transform.z = nextZ;
       continue;
     }
-    const xCell = sim.nav.worldToCell(nextX, transform.z);
-    const zCell = sim.nav.worldToCell(transform.x, nextZ);
-    if (sim.nav.isWalkableCell(xCell.x, xCell.y) || boostedTerrainPassable(sim, hf, entity, nextX, transform.z)) {
+    if (passable(nextX, transform.z)) {
       transform.x = nextX;
       velocity.z = 0;
       if (momentum) momentum.z = 0;
-    } else if (sim.nav.isWalkableCell(zCell.x, zCell.y) || boostedTerrainPassable(sim, hf, entity, transform.x, nextZ)) {
+    } else if (passable(transform.x,nextZ)) {
       transform.z = nextZ;
       velocity.x = 0;
       if (momentum) momentum.x = 0;

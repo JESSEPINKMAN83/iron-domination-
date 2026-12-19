@@ -2,6 +2,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 /** Render-only Code Red silhouettes. Shared primitive geometry keeps the LOD bake cheap. */
 import { BoxGeometry, CylinderGeometry, Group, Mesh, type Material } from 'three';
 import type { ArmyDoctrineId } from '../content/armyDoctrines';
+import { battlefieldPolishPreview } from './codeRedPreview';
 const boxes = new Map<string, BoxGeometry>();
 const cylinders = new Map<string, CylinderGeometry>();
 const shared = <T extends BoxGeometry | CylinderGeometry>(g: T): T => { g.userData.ironDominionSharedUnitGeometry = true; return g; };
@@ -26,7 +27,7 @@ export function modelArmor(parent: Group,name:string,m:Material,w:number,h:numbe
   const mesh=new Mesh(boxes.get(key)!,m);mesh.name=name;mesh.position.set(x,y,z);parent.add(mesh);return mesh;
 }
 interface ArmorMaterials { hull: Material; dark: Material; accent: Material; lightBar: Material; canvas: Material }
-export function createCodeRedVehicle(kind: string, doctrine: ArmyDoctrineId, m: ArmorMaterials, gunmetal: Material, muzzleMaterial: Material) {
+export function createCodeRedVehicle(kind: string, doctrine: ArmyDoctrineId, m: ArmorMaterials, gunmetal: Material, muzzleMaterial: Material, polished = battlefieldPolishPreview) {
   const root = new Group(); const turretPivot = new Group(); const barrelPivot = new Group();
   root.name = `${doctrine}:${kind}`;
   const east = doctrine === 'missile-command'; const ukraine = doctrine === 'drone-network'; const usa = doctrine === 'expeditionary-force'; const scout = kind === 'jackal' || kind === 'bradley'; const artillery = kind === 'mauler' || kind === 'bohdana' || kind === 'mlrs';
@@ -135,12 +136,28 @@ export function createCodeRedVehicle(kind: string, doctrine: ArmyDoctrineId, m: 
   b(turretPivot,'faction-panel',.85,.12,.07,0,.6,1.3,m.accent);
   const antenna=new Group(); antenna.position.set(-wide*.4,1.2,-length*.38); root.add(antenna);
   modelCylinder(antenna,'radio-whip',gunmetal,.015,1.2,0,.6,0,5);
+  if (polished && !scout && !artillery) {
+    // All pieces merge into the existing hull/turret material batches below.
+    // No extra model nodes, materials or per-wheel animation in the frame loop.
+    for(const side of [-1,1]) {
+      for(let i=0;i<6;i++) {
+        b(root,'segmented-track-guard',.08,.36,.62,side*(wide*.5+.69),1.02,-2.1+i*.82);
+        b(root,'track-cleat',.67,.07,.14,side*(wide*.5+.25),.79,-2.25+i*.85,gunmetal);
+      }
+      b(turretPivot,'stowage-strap',.08,.52,1.1,side*1.12,.48,-1.35,m.dark);
+      modelCylinder(turretPivot,'smoke-discharger',m.dark,.11,.46,side*1.39,.57,.62,6).rotation.z=side*.65;
+      b(root,'rear-tow-eye',.18,.2,.22,side*1.25,.6,-length*.5,gunmetal);
+    }
+    for(let i=0;i<7;i++)b(root,'engine-louvre',2.15,.025,.075,0,1.26,-2.3+i*.13,gunmetal);
+    b(turretPivot,'panoramic-optic',.35,.35,.4,-.58,.96,-.35,m.dark);
+    b(turretPivot,'optic-lens',.24,.13,.03,-.58,1.01,-.13,m.lightBar);
+  }
   const roles: [string,Material][]=[...Object.entries(m),['metal',gunmetal]];
   for(const [part,parent] of [['hull',root],['turret',turretPivot],['barrel',barrelPivot]] as const) {
     for(const material of new Set(roles.map(([,m])=>m))) {
       const children=parent.children.filter((o):o is Mesh=>o instanceof Mesh && o.visible && o.material===material);
       if(children.length<2)continue;
-      const key=`${doctrine}:${kind}:${part}:${roles.filter(([,m])=>m===material).map(([r])=>r).join(',')}`;
+      const key=`${doctrine}:${kind}:${part}:${roles.filter(([,m])=>m===material).map(([r])=>r).join(',')}:${polished}`;
       let geometry=mergedArmor.get(key);
       if(!geometry){const pieces=children.map(o=>{o.updateMatrix();return o.geometry.clone().applyMatrix4(o.matrix);});geometry=mergeGeometries(pieces,false)!;pieces.forEach(g=>g.dispose());geometry.userData.ironDominionSharedUnitGeometry=true;mergedArmor.set(key,geometry);}
       parent.remove(...children);const mesh=new Mesh(geometry,material);mesh.name=`${part}-panels`;parent.add(mesh);

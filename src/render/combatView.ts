@@ -1,4 +1,6 @@
 import { ImpactDebrisView } from './impactDebris';
+import { battlefieldPolishPreview } from './codeRedPreview';
+import { litSmokeTexture } from './litSmoke';
 import { WEAPONS, type WeaponKind } from '../content/phase4';
 import { isRocketPowered, projectileVisualKind } from './projectileVisuals';
 import { createMissileExplosionAtlas, createMissileExplosionSprite, setMissileExplosionAge } from './missileExplosion';
@@ -1979,6 +1981,7 @@ function projectileSmokeSize(weaponKind: string, projectileKind: string, homing:
 }
 
 function makeSoftSmokeTexture(): CanvasTexture {
+  if(battlefieldPolishPreview)return litSmokeTexture();
   const canvas = document.createElement('canvas');
   canvas.width = 128;
   canvas.height = 128;

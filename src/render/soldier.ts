@@ -1,4 +1,4 @@
-import { legacyModelPreview } from './codeRedPreview';
+import { legacyModelPreview, battlefieldPolishPreview } from './codeRedPreview';
 import type { ArmyDoctrineId } from '../content/armyDoctrines';
 // Procedural low-poly infantry rig. It stays render-only and keeps the
 // turretPivot contract, but now reads as a small soldier: human proportions,
@@ -28,6 +28,8 @@ export interface SoldierRig {
   hipR: Group;
   kneeL: Group;
   kneeR: Group;
+  bootL: Mesh;
+  bootR: Mesh;
   shoulderL: Group;
   shoulderR: Group;
   elbowL: Group;
@@ -87,30 +89,46 @@ function cyl(radiusTop: number, radiusBottom: number, height: number, segments: 
   return mesh;
 }
 
-function buildLeg(m: SoldierMaterials, side: 1 | -1): { hip: Group; knee: Group } {
+function buildLeg(m: SoldierMaterials, side: 1 | -1): { hip: Group; knee: Group; boot: Mesh } {
   const hip = new Group();
   hip.position.set(side * 0.12, 0.98, 0);
-  hip.add(cyl(0.085, 0.068, 0.54, 8, m.uniform, 0, -0.27, 0));
+  hip.add(cyl(battlefieldPolishPreview?.125:.085, battlefieldPolishPreview?.105:.068, 0.54, 8, m.uniform, 0, -0.27, 0));
 
   const knee = new Group();
   knee.position.set(0, -0.52, 0);
-  knee.add(cyl(0.069, 0.052, 0.48, 8, m.uniform, 0, -0.22, 0));
+  knee.add(cyl(battlefieldPolishPreview?.1:.069, battlefieldPolishPreview?.075:.052, 0.48, 8, m.uniform, 0, -0.22, 0));
   knee.add(box(0.145, 0.11, 0.26, m.gear, 0, -0.18, 0.055)); // kneepad
-  knee.add(box(0.18, 0.1, 0.32, m.gear, 0, -0.48, 0.08)); // boot
+  const boot=box(0.18, 0.1, 0.32, m.gear, 0, -0.48, 0.08);
+  knee.add(boot);
   hip.add(knee);
-  return { hip, knee };
+  return { hip, knee, boot };
+}
+
+/** Level the boots and return the lift needed to put the lowest sole on
+ * the ground. Both leg chains rotate around the local X axis. */
+export function groundSoldierFeet(rig: SoldierRig): number {
+  return -Math.min(soleHeight(rig.hipL,rig.kneeL,rig.bootL),soleHeight(rig.hipR,rig.kneeR,rig.bootR));
+}
+
+function soleHeight(hip:Group,knee:Group,boot:Mesh):number {
+  const thigh=hip.rotation.x, shin=thigh+knee.rotation.x;
+  boot.rotation.x=-shin;
+  // Pivot at the ankle, preserving the toe offset while the shin swings.
+  boot.position.y=-.48-.08*Math.sin(boot.rotation.x);
+  boot.position.z=.08*Math.cos(boot.rotation.x);
+  return hip.position.y+hip.scale.y*(knee.position.y*Math.cos(thigh)-.48*Math.cos(shin)-.05);
 }
 
 function buildArm(m: SoldierMaterials, side: 1 | -1, rotationZ: number): { shoulder: Group; elbow: Group } {
   const shoulder = new Group();
   shoulder.position.set(side * 0.3, 0.47, 0.02);
   shoulder.rotation.set(-0.78, 0, rotationZ);
-  shoulder.add(cyl(0.075, 0.058, 0.34, 8, m.uniform, 0, -0.16, 0));
+  shoulder.add(cyl(battlefieldPolishPreview?.105:.075, battlefieldPolishPreview?.08:.058, 0.34, 8, m.uniform, 0, -0.16, 0));
 
   const elbow = new Group();
   elbow.position.set(0, -0.32, 0);
   elbow.rotation.x = -0.62;
-  elbow.add(cyl(0.06, 0.044, 0.29, 8, m.uniform, 0, -0.13, 0));
+  elbow.add(cyl(battlefieldPolishPreview?.08:.06, battlefieldPolishPreview?.055:.044, 0.29, 8, m.uniform, 0, -0.13, 0));
   elbow.add(box(0.105, 0.075, 0.1, m.skin, 0, -0.29, 0.02)); // palm
   elbow.add(box(0.045, 0.05, 0.055, m.skin, side * -0.045, -0.28, 0.07)); // thumb
   shoulder.add(elbow);
@@ -300,7 +318,7 @@ const kitUniforms = {
 };
 
 export function buildSoldier(m: SoldierMaterials, kit: SoldierKit = 'rifle', doctrine: ArmyDoctrineId = 'iron-legion'): SoldierRig {
-  m = { ...m, uniform: doctrine === 'expeditionary-force' ? usUniform : !legacyModelPreview && (doctrine === 'missile-command' || doctrine === 'drone-network') ? woodlandUniform : kitUniforms[kit] };
+  m = { ...m, uniform: battlefieldPolishPreview ? m.uniform : doctrine === 'expeditionary-force' ? usUniform : !legacyModelPreview && (doctrine === 'missile-command' || doctrine === 'drone-network') ? woodlandUniform : kitUniforms[kit] };
   const root = new Group();
   const combatBike = buildCombatBike(m);
   root.add(combatBike.root);
@@ -317,6 +335,11 @@ export function buildSoldier(m: SoldierMaterials, kit: SoldierKit = 'rifle', doc
   addHead(torso, m);
   addShoulders(torso, m);
 
+  if(battlefieldPolishPreview){
+    body.chest.scale.z=.94;
+    body.abdomen.scale.z=.88;
+    torso.scale.z=1.12;
+  }
   const rightArm = buildArm(m, 1, -0.22);
   const leftArm = buildArm(m, -1, 0.24);
   torso.add(rightArm.shoulder, leftArm.shoulder);
@@ -327,7 +350,10 @@ export function buildSoldier(m: SoldierMaterials, kit: SoldierKit = 'rifle', doc
     // Rifle identity without changing the firing origin or animation rig.
     weapon.rifle.name = doctrine === 'expeditionary-force' ? 'm4-carbine' : east ? 'ak-pattern-rifle' : 'tavor-bullpup';
     weapon.rifle.children.slice(0,4).forEach(child => { child.visible = false; });
-    weapon.rifle.add(box(.07,.12,east?.57:.43,m.gunmetal,0,0,east?.05:-.06));
+    // Extend the receiver to the existing barrel without adding a mesh.
+    const receiverLength=east?.57:.43, receiverCenter=east?.05:-.06;
+    const extension=battlefieldPolishPreview?.41-(receiverCenter+receiverLength/2):0;
+    weapon.rifle.add(box(.07,.12,receiverLength+extension,m.gunmetal,0,0,receiverCenter+extension/2));
     weapon.rifle.add(box(.06,.1,east?.24:.23,m.canvas,0,-.01,east?-.31:-.22));
     const magazine=box(.05,.18,.075,m.gunmetal,0,-.12,east?.12:-.19);
     magazine.rotation.x=east?-.3:0; weapon.rifle.add(magazine);
@@ -352,7 +378,7 @@ export function buildSoldier(m: SoldierMaterials, kit: SoldierKit = 'rifle', doc
   root.add(torso);
 
   // Keep collision and movement dimensions independent of presentation scale.
-  const presentationScale = 1.22;
+  const presentationScale = battlefieldPolishPreview ? 1.08 : 1.22;
   for (const child of root.children) {
     if (child === combatBike.root) continue;
     child.position.multiplyScalar(presentationScale);
@@ -368,6 +394,8 @@ export function buildSoldier(m: SoldierMaterials, kit: SoldierKit = 'rifle', doc
     hipR: legR.hip,
     kneeL: legL.knee,
     kneeR: legR.knee,
+    bootL: legL.boot,
+    bootR: legR.boot,
     shoulderL: leftArm.shoulder,
     shoulderR: rightArm.shoulder,
     elbowL: leftArm.elbow,

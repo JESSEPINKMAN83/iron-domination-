@@ -1,4 +1,6 @@
 import { CanvasTexture, LinearFilter, Sprite, SpriteMaterial, SRGBColorSpace, type Camera, type Scene, type WebGLRenderer } from 'three';
+import { battlefieldPolishPreview } from './codeRedPreview';
+import { paintBakedBlast } from './bakedBlast';
 
 const FRAMES = 24;
 const COLUMNS = 6;
@@ -13,7 +15,8 @@ export function createMissileExplosionAtlas(): CanvasTexture {
   canvas.height = TILE * (FRAMES / COLUMNS);
   const ctx = canvas.getContext('2d')!;
   const noise = (i: number) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
-  for (let frame = 0; frame < FRAMES; frame++) {
+  if (battlefieldPolishPreview) paintBakedBlast(ctx, TILE, FRAMES, COLUMNS);
+  for (let frame = 0; frame < (battlefieldPolishPreview ? 0 : FRAMES); frame++) {
     const age = frame / (FRAMES - 1);
     ctx.save();
     ctx.translate((frame % COLUMNS) * TILE, Math.floor(frame / COLUMNS) * TILE);

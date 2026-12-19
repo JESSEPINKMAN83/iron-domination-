@@ -1,3 +1,4 @@
+import { TOWN_EDGE } from '../sim/bellavista';
 import { oreFieldCapacity, type Heightfield, type TerrainLayout } from '../sim/heightfield';
 import {
   DEFAULT_ORE_AMOUNT,
@@ -157,6 +158,10 @@ const PALETTES: Record<MapId, Palette> = {
     waterDeep: [11, 52, 66],
     waterShallow: [52, 124, 120],
     surf: [148, 168, 148],
+  },
+  bellavista: {
+    base:[126,136,84], loose:[187,150,108], rock:[99,93,84], ore:[194,158,68],
+    peak:[171,155,116], basin:[100,119,73], waterDeep:[11,52,66], waterShallow:[52,124,120], surf:[148,168,148],
   },
   'manhattan': {
     base: [96, 120, 68],
@@ -540,10 +545,28 @@ function rasterizeHeightfield(mapId:MapId,hf:Heightfield,resolution:number):Tact
       const strength = (1 - smoothstep(0.3, 1.2, pixelsToLine)) * (major ? 0.19 : 0.1);
       shade *= 1 - strength;
 
+      if(mapId==='bellavista' && !hf.walkable[Math.min(hf.cells-1,Math.floor(v))*hf.cells+Math.min(hf.cells-1,Math.floor(u))]){
+        color=[150,81,56];
+      }
       writePixel(pixels, pixelIndex, color, shade);
     }
   }
 
+  const placement=buildPlacementMask(heights,width,hf.waterLevel,metresPerPixel,rmsSlope);
+  if(mapId==='bellavista'){
+    const toPixel=(m:number)=>Math.round((m/hf.size+.5)*PLACEMENT_SIZE);
+    for(const lot of hf.townLots ?? []){
+      const minX=Math.max(0,toPixel(lot.x-lot.width/2-18));
+      const maxX=Math.min(PLACEMENT_SIZE,toPixel(lot.x+lot.width/2+18));
+      const minZ=Math.max(0,toPixel(lot.z-lot.depth/2-18));
+      const maxZ=Math.min(PLACEMENT_SIZE,toPixel(lot.z+lot.depth/2+18));
+      for(let row=minZ;row<maxZ;row++)placement.fill(0,row*PLACEMENT_SIZE+minX,row*PLACEMENT_SIZE+maxX);
+    }
+    const margin=(TOWN_EDGE+18)/hf.size*PLACEMENT_SIZE;
+    const lo=Math.max(0,Math.floor(PLACEMENT_SIZE/2-margin));
+    const hi=Math.min(PLACEMENT_SIZE,Math.ceil(PLACEMENT_SIZE/2+margin));
+    for(let row=lo;row<hi;row++)placement.fill(0,row*PLACEMENT_SIZE+lo,row*PLACEMENT_SIZE+hi);
+  }
   return {
     width,
     height: width,
@@ -553,7 +576,7 @@ function rasterizeHeightfield(mapId:MapId,hf:Heightfield,resolution:number):Tact
     maxHeight: hf.maxHeight,
     waterLevel: hf.waterLevel,
     oreFields: hf.oreFields.map((field) => ({ ...field })),
-    placement: buildPlacementMask(heights, width, hf.waterLevel, metresPerPixel, rmsSlope),
+    placement,
     placementSize: PLACEMENT_SIZE,
   };
 }

@@ -326,6 +326,7 @@ export const VEGETATION_COUNTS = {
   cappadocia: { acacia: 20, palm: 0, snag: 25, shrub: 190, fallenLog: 0 },
   suez: { acacia: 28, palm: 40, snag: 10, shrub: 140, fallenLog: 0 },
   lauterbrunnen: { cypress: 0, pine: 350, oak: 220, olive: 0, snag: 30, shrub: 260, fallenLog: 15 },
+  bellavista: { cypress: 0, pine: 0, oak: 0, olive: 0, snag: 0, shrub: 0, fallenLog: 0 },
   manhattan: { cypress: 0, pine: 0, oak: 85, olive: 0, snag: 0, shrub: 55, fallenLog: 0 },
   'wadi-rum': { acacia: 24, palm: 0, snag: 16, shrub: 180, fallenLog: 0 },
   // Natanz: open high desert with saltbush, tamarisk snags and a few acacias.
@@ -350,7 +351,7 @@ function scatterDefs(kind: Heightfield['kind'], rng: () => number): ScatterDef[]
   // Natanz reuses the arid geometry palette with its own, sparser counts.
   const look: Heightfield['kind'] = isDesertKind(kind) ? 'crater-oasis' : kind;
   // The Golan is famous for its basalt boulder fields.
-  const rocks = kind === 'manhattan' ? 0 : kind === 'wadi-rum' ? 0.9 : isDesertKind(kind) ? 1.45 : kind === 'frostbite-pass' ? 1.25 : 1.6;
+  const rocks = kind==='bellavista' ? 0 : kind === 'manhattan' ? 0 : kind === 'wadi-rum' ? 0.9 : isDesertKind(kind) ? 1.45 : kind === 'frostbite-pass' ? 1.25 : 1.6;
   const commonRocks: ScatterDef[] = [
     { name: 'rock-a', geometry: rockGeometry(rng, 0.72, kind === 'natanz' || kind === 'wadi-rum' ? kind : look), count: Math.round(800 * rocks), scaleMin: 0.5, scaleMax: 1.9, maxSlope: 0.9, isTree: false, isVegetation: false },
     { name: 'rock-b', geometry: rockGeometry(rng, 0.45, kind === 'natanz' || kind === 'wadi-rum' ? kind : look), count: Math.round(700 * rocks), scaleMin: 0.4, scaleMax: 1.5, maxSlope: 0.9, isTree: false, isVegetation: false },
@@ -377,7 +378,7 @@ function scatterDefs(kind: Heightfield['kind'], rng: () => number): ScatterDef[]
       ...commonRocks,
     ];
   }
-  const counts = VEGETATION_COUNTS[kind === 'lauterbrunnen' || kind === 'manhattan' ? kind : 'highlands'];
+  const counts = VEGETATION_COUNTS[kind === 'lauterbrunnen' || kind === 'manhattan' || kind === 'bellavista' ? kind : 'highlands'];
   return [
     { name: 'highland-cypress', geometry: cypressGeometry(rng), count: counts.cypress, scaleMin: 0.7, scaleMax: 1.3, maxSlope: 0.52, isTree: true, isVegetation: true },
     { name: 'highland-pine', geometry: pineGeometry(kind), count: counts.pine, scaleMin: 0.68, scaleMax: 1.36, maxSlope: 0.52, isTree: true, isVegetation: true },

@@ -820,7 +820,7 @@ export class FirstPersonController {
     this.infantryStep += speed * dt * 1.8;
     const bob = Math.sin(this.infantryStep) * Math.min(1, speed / 8) * 0.025 * (1 - this.infantryAim);
     this.tmpForward.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
-    const position = new Vector3(center.x, sampleHeight(this.hf, center.x, center.z) + (entity.infantryStance?.height ?? 0) - (entity.infantryStance?.crouch ?? 0) + 1.72 + bob, center.z);
+    const position = new Vector3(center.x, center.y - (entity.infantryStance?.crouch ?? 0) + 1.72 + bob, center.z);
     const distance = this.infantryDistance * (1 - this.infantryAim);
     position.addScaledVector(this.tmpForward, 0.3 - distance);
     position.y += distance * 0.38;
@@ -1359,7 +1359,7 @@ export class FirstPersonController {
     this.camera.getWorldDirection(dir);
     const horizontal = Math.max(0.001, Math.hypot(dir.x, dir.z));
     const range = entity.weapon?.range ?? 320;
-    const muzzleY = sampleHeight(this.hf, entity.transform.x, entity.transform.z) + 1.72 + (entity.infantryStance?.height ?? 0) - (entity.infantryStance?.crouch ?? 0);
+    const muzzleY = (entity.transform.y ?? sampleHeight(this.hf, entity.transform.x, entity.transform.z)) + 1.72 - (entity.infantryStance?.crouch ?? 0);
     return new Vector3(
       entity.transform.x + (dir.x / horizontal) * range,
       muzzleY + (dir.y / horizontal) * range,

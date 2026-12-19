@@ -1,4 +1,6 @@
 import { CanvasTexture, LinearFilter, SRGBColorSpace } from 'three';
+import { battlefieldPolishPreview } from './codeRedPreview';
+import { litSmokeTexture } from './litSmoke';
 let armorScar: CanvasTexture | undefined;
 let masonryScar: CanvasTexture | undefined;
 /** Baked radial fractures, torn rims and soot; shared by all affected targets. */
@@ -49,6 +51,7 @@ export function targetFireTexture(): CanvasTexture {
   return flame;
 }
 export function targetSmokeTexture(): CanvasTexture {
+  if(battlefieldPolishPreview)return litSmokeTexture();
   if (smoke) return smoke;
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
