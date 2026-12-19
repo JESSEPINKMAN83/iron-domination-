@@ -2,7 +2,8 @@ import { selectionPickRadius, selectionRingScale } from './selectionPresentation
 import { UnitImpactScars } from './unitImpactScars';
 import { impactScarTexture, targetFireTexture, targetSmokeTexture } from './impactSurface';
 import { createThumbnailApache } from './thumbnailApache';
-import { legacyModelPreview } from './codeRedPreview';
+import { legacyModelPreview, battlefieldPolishPreview } from './codeRedPreview';
+import { polishUnitMaterials } from './battlefieldSurfaces';
 import { artilleryProbeProgress, ARTILLERY_PROBE_HEIGHT, ARTILLERY_DEPLOY_SECONDS, ARTILLERY_PACK_SECONDS } from '../sim/artillery';
 import { nationForTeam } from '../content/nations';
 import { createCodeRedVehicle } from './codeRedModels';
@@ -46,7 +47,7 @@ import type { CombatEvent } from '../sim/world';
 import { isDesertKind, sampleHeight, type Heightfield } from '../sim/heightfield';
 import { factionCamoColors, factionId, FACTION, type FactionId } from './palette';
 import type { RenderContext, VisualQualityTier } from './renderer';
-import { buildSoldier, type SoldierMaterials, type SoldierRig } from './soldier';
+import { buildSoldier, groundSoldierFeet, type SoldierMaterials, type SoldierRig } from './soldier';
 import { unitVisualKind, type UnitVisualKind } from './unitKinds';
 import {
   hasUnitUpgrade,
@@ -56,6 +57,8 @@ import {
 } from '../sim/upgrades';
 
 interface AnimState {
+  weightedSpeed?: number;
+  weightedLean?: number;
   phase: number; // walk-cycle phase, radians
   swing: number; // 0..1 blend between idle and walking pose
   aim: number;
@@ -852,7 +855,12 @@ export class UnitView {
       // Bake before upgrades, overlays and scale are attached to the root.
       const batchKey = `${entity.artillery?'field-artillery':kind}:${factionId(entity.team?.id)}:${nationForTeam(entity.team?.id)?.doctrine ?? 'iron-legion'}`;
       const rig = this.soldierRigs.get(entity);
-      this.batchLod.bake(batchKey, unit, built.refs.turretPivot, rig ? [rig.combatBike, rig.muzzleFlash] : []);
+      // Tiny track cleats and optics are for close inspection, not 500-unit views.
+      // Bake a shared original silhouette once for each distant vehicle batch.
+      const coarseVehicle=battlefieldPolishPreview&&!rig&&kind!=='harvester'&&!this.batchLod.has(batchKey)
+        ?createCodeRedVehicle(entity.rosterKind==='bradley'||entity.rosterKind==='mlrs'?entity.rosterKind:kind,nationForTeam(entity.team?.id)?.doctrine??'iron-legion',materials,this.gunmetalMaterial,this.muzzleMaterial,false)
+        :undefined;
+      this.batchLod.bake(batchKey, coarseVehicle?.root??unit, coarseVehicle?.refs.turretPivot??built.refs.turretPivot, rig ? [rig.combatBike, rig.muzzleFlash] : []);
       if (this.batchLod.has(batchKey)) this.batchKeys.set(entity, batchKey);
     }
     built.refs.upgradeVisuals = createUnitUpgradeVisuals(entity, materials, this.gunmetalMaterial);
@@ -1195,7 +1203,7 @@ export class UnitView {
       this.applyHitReaction(entity, obj, dt);
       if (updateDetails) this.updateUnitDamage(entity);
       const turret = this.refs.get(entity)?.turretPivot;
-      if (turret && entity.turret && !entity.destroyed) turret.rotation.y = entity.turret.yaw - rot;
+      if (turret && entity.turret && !entity.destroyed) turret.rotation.y = entity.turret.yaw - (battlefieldPolishPreview && entity.infantryStance ? obj.rotation.y : rot);
       if (batched) {
         obj.updateMatrix();
         turret?.updateMatrix();
@@ -1358,7 +1366,7 @@ export class UnitView {
         this.applyHitReaction(entity, obj, dt);
         this.updateUnitDamage(entity);
         const turret = this.refs.get(entity)?.turretPivot;
-        if (turret && entity.turret) turret.rotation.y = entity.turret.yaw - rot;
+        if (turret && entity.turret) turret.rotation.y = entity.turret.yaw - (battlefieldPolishPreview && entity.infantryStance ? obj.rotation.y : rot);
       } else if (!this.addBatchedInstance(entity, obj, x, y, z, rot, terrainAttitude)) {
         this.addLowDetailInstance(entity, x, y, z, rot, terrainAttitude);
       }
@@ -1401,7 +1409,7 @@ export class UnitView {
     obj.updateMatrix();
     const turret = this.refs.get(entity)?.turretPivot;
     if (turret && entity.turret) {
-      turret.rotation.y = entity.turret.yaw - rot;
+      turret.rotation.y = entity.turret.yaw - (battlefieldPolishPreview && entity.infantryStance ? obj.rotation.y : rot);
       turret.updateMatrix();
     }
     return this.batchLod.add(batchKey, obj.matrix, turret?.matrix);
@@ -1857,7 +1865,7 @@ export class UnitView {
     anim.crouch += ((shouldCrouch ? 1 : 0) - anim.crouch) * Math.min(1, dt * 8);
     anim.swing += ((moving ? speedT : 0) - anim.swing) * Math.min(1, dt * 8);
     // Distance-driven steps keep the gait attached to actual travel.
-    if (moving) anim.phase += dt * speed * 2.6;
+    if (moving) anim.phase += dt * speed * (battlefieldPolishPreview ? 4.1 : 2.6);
 
     const stepPhase = anim.phase + entity.id * 2.399963;
     const s = Math.sin(stepPhase);
@@ -1869,6 +1877,12 @@ export class UnitView {
     rig.kneeL.rotation.x = Math.max(0, -s) * 0.85 * anim.swing + anim.crouch * 0.72 + rocketKneel * 0.55;
     rig.kneeR.rotation.x = Math.max(0, -c) * 0.85 * anim.swing + anim.crouch * 0.62 + rocketKneel * 1.2;
     if (onCombatBike) {
+      if (battlefieldPolishPreview) {
+        for(const boot of [rig.bootL,rig.bootR]){
+          boot.rotation.x=0;
+          boot.position.set(0,-.48,.08);
+        }
+      }
       rig.hipL.rotation.x = -0.72;
       rig.hipR.rotation.x = -0.72;
       rig.kneeL.rotation.x = 1.2;
@@ -1911,11 +1925,12 @@ export class UnitView {
       rig.combatBike.position.y = 0;
       this.bikeDustSpawn.delete(entity);
     }
+    const standingY=obj.position.y;
     // gait bob + a touch of forward lean when running
     obj.position.y += onCombatBike ? 0.34 : (Math.abs(Math.sin(anim.phase * 2)) * 0.05 - 0.02) * anim.swing - anim.crouch * 0.12 - rocketKneel * 0.08;
     rig.root.rotation.x = onCombatBike ? (bikeTerrain?.pitch ?? 0) * bikeContact - 0.08 + anim.bikePitch + (entity.infantryStance?.bikePitch ?? 0) : 0.04 + 0.1 * speedT * anim.swing - anim.crouch * 0.05;
     // idle breathing
-    rig.torso.position.y = 1.12 * 1.22 - anim.crouch * 0.08 + Math.sin(anim.phase * 0.35 + entity.id) * 0.008 * (1 - anim.swing);
+    rig.torso.position.y = 1.12 * (battlefieldPolishPreview ? 1.08 : 1.22) - anim.crouch * 0.08 + Math.sin(anim.phase * 0.35 + entity.id) * 0.008 * (1 - anim.swing);
     rig.torso.rotation.x = -anim.crouch * 0.08 - (anim.recoil > 0 ? 0.035 : 0);
     rig.torso.rotation.z = Math.sin(anim.phase) * 0.025 * anim.swing;
     const recoilT = Math.min(1, anim.recoil / (rig.kit === 'rocket' ? 0.18 : 0.12));
@@ -1931,6 +1946,39 @@ export class UnitView {
     rig.shoulderL.rotation.x = -0.72 + anim.aim * -0.25 + s * anim.swing * 0.06 * (1 - anim.aim);
     rig.elbowR.rotation.x = -0.62 + anim.aim * -0.08 + recoilT * 0.12;
     rig.elbowL.rotation.x = -0.72 + anim.aim * -0.15;
+    if(battlefieldPolishPreview&&!onCombatBike){
+      // Render-only weight transfer. Animation still runs only for detailed LODs.
+      const previousSpeed=anim.weightedSpeed??speed;
+      anim.weightedSpeed=previousSpeed+(speed-previousSpeed)*Math.min(1,dt*7);
+      const acceleration=Math.max(-.16,Math.min(.18,(speed-previousSpeed)*.1));
+      const leanTarget=.12*anim.swing+acceleration;
+      anim.weightedLean=(anim.weightedLean??0)+(leanTarget-(anim.weightedLean??0))*Math.min(1,dt*8);
+      // Infantry aim with their torso. Use its world heading even when the
+      // target is a building, which is never added to the unit render list.
+      const yaw=entity.turret?.yaw;
+      const backwards=yaw!==undefined && weapon?.targetId!==undefined && moving && !!entity.velocity
+        && Math.sin(yaw)*entity.velocity.x+Math.cos(yaw)*entity.velocity.z < -speed*.5;
+      if(yaw!==undefined && weapon?.targetId!==undefined && (backwards || !moving)) obj.rotation.y=yaw;
+      const gait=backwards?-1:1;
+      const stride=s*.49*anim.swing*gait;
+      // Bend the free knee as it passes the planted leg. Keep the supporting
+      // leg long, shortening both legs together when dropping into a crouch.
+      const swingLift=Math.cos(stepPhase)*anim.swing;
+      rig.kneeL.rotation.x=Math.max(0,-swingLift)*.95+anim.crouch*1.54;
+      rig.kneeR.rotation.x=Math.max(0,swingLift)*.95+anim.crouch*1.54;
+      rig.hipL.rotation.x=stride-rig.kneeL.rotation.x*.5-.09*anim.crouch;
+      rig.hipR.rotation.x=-stride-rig.kneeR.rotation.x*.5+.09*anim.crouch;
+      rig.root.rotation.x=0;
+      // Remove the generic unit lift and stance offset applied above.
+      obj.position.y=standingY-.35+(entity.infantryStance?.crouch??0)*.6+groundSoldierFeet(rig)*obj.scale.y;
+      rig.torso.rotation.x=(anim.weightedLean??0)*gait+anim.crouch*.16-recoilT*.075;
+      rig.torso.rotation.z=s*.045*anim.swing;
+      rig.torso.position.y-=Math.abs(s)*.035*anim.swing;
+      rig.shoulderR.rotation.x=-1.02-anim.aim*.12+c*anim.swing*.035;
+      rig.shoulderL.rotation.x=-.98-anim.aim*.16+s*anim.swing*.035;
+      rig.rifle.position.y+=.07*anim.aim;
+      rig.rifle.rotation.x-=rig.torso.rotation.x*anim.aim;
+    }
     if (rig.kit === 'rocket') {
       rig.shoulderR.rotation.z = -0.16;
       rig.shoulderL.rotation.z = 0.12;
@@ -2386,7 +2434,7 @@ function createUnitDamageOverlay(
 
 function createTeamMaterials(ctx: RenderContext, id: FactionId, own: boolean): TeamMaterials {
   const f = FACTION[id];
-  return {
+  const materials = {
     hull: ctx.setupLitMaterial(new MeshStandardMaterial({ color: f.hull, emissive: own ? f.accent : 0x000000, emissiveIntensity: own ? 0.14 : 0, roughness: 0.78, metalness: 0.08 })),
     dark: ctx.setupLitMaterial(new MeshStandardMaterial({ color: f.hullDark, emissive: own ? f.accent : 0x000000, emissiveIntensity: own ? 0.08 : 0, roughness: 0.82, metalness: 0.12 })),
     canvas: ctx.setupLitMaterial(new MeshStandardMaterial({ color: f.canvas, emissive: own ? f.accent : 0x000000, emissiveIntensity: own ? 0.1 : 0, roughness: 0.9, metalness: 0.02 })),
@@ -2396,6 +2444,7 @@ function createTeamMaterials(ctx: RenderContext, id: FactionId, own: boolean): T
       new MeshStandardMaterial({ color: f.lightBar, emissive: f.lightBar, emissiveIntensity: own ? 2.2 : 0.55, roughness: 0.55, metalness: 0.05 }),
     ),
   };
+  return battlefieldPolishPreview ? polishUnitMaterials(materials) : materials;
 }
 
 function createFriendlyGlowMesh(id: FactionId): FriendlyGlowMesh {

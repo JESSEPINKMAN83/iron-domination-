@@ -1417,6 +1417,9 @@ export class Sidebar {
             g = 64;
             b = 86;
           }
+        } else if(this.hf.kind==='bellavista'){
+          if(!walkable){r=156;g=96;b=74;}
+          else if(this.hf.terrainAdvantages?.roads[gz*this.hf.cells+gx]){r=164;g=150;b=121;}
         } else if (!walkable) {
           r *= 0.62;
           g *= 0.62;

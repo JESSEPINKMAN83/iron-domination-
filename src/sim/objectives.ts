@@ -1,3 +1,4 @@
+import { SQUARES } from './bellavista';
 import type { Entity } from './components';
 import type { EconomyState } from './economy';
 import { sampleHeight, type Heightfield } from './heightfield';
@@ -28,7 +29,8 @@ export function seedObjectives(sim: GameSim, hf: Heightfield, center = { x: 0, z
   const sites: Entity[] = [];
   for (const [i, kind] of (['radar', 'supply', 'oil'] as const).entries()) {
     const angle = -Math.PI / 2 + i * Math.PI * 2 / 3;
-    const cell = sim.nav.nearestWalkableCellGlobal(center.x + Math.cos(angle) * radius, center.z + Math.sin(angle) * radius);
+    const point = hf.kind==='bellavista' ? SQUARES[i] : { x:center.x+Math.cos(angle)*radius, z:center.z+Math.sin(angle)*radius };
+    const cell = sim.nav.nearestWalkableCellGlobal(point.x,point.z);
     if (!cell) continue;
     const pos = sim.nav.cellCenter(cell.x, cell.y);
     if (sites.some(site => Math.hypot(site.transform.x-pos.x, site.transform.z-pos.z) < CAPTURE_RADIUS * 2)) continue;

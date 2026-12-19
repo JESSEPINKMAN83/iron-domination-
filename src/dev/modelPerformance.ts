@@ -1,3 +1,4 @@
+import { battlefieldPolishPreview } from '../render/codeRedPreview';
 import type { RenderContext } from '../render/renderer';
 import type { GameSim } from '../sim/world';
 
@@ -7,7 +8,8 @@ export function showModelPerformance(ctx: RenderContext, sim: GameSim): void {
   panel.id = 'model-performance-report';
   panel.style.cssText = 'position:fixed;bottom:8px;left:8px;z-index:99999;margin:0;padding:12px;background:#07141eee;color:#fff;font:12px/1.5 monospace;pointer-events:none';
   const baseline = new URLSearchParams(location.search).get('model-baseline') === '1';
-  const label = baseline ? 'BASELINE MODELS' : 'CODE RED MODELS';
+  const polish = battlefieldPolishPreview;
+  const label = polish ? 'BATTLEFIELD POLISH' : baseline ? 'BASELINE MODELS' : 'CODE RED MODELS';
   panel.textContent = `${label} · warming up 20 s`;
   document.body.append(panel);
   let previous = performance.now();
@@ -41,6 +43,7 @@ export function showModelPerformance(ctx: RenderContext, sim: GameSim): void {
     const entities = Array.from(sim.world.entities);
     const report = {
       models: baseline ? 'baseline' : 'code-red',
+      battlefieldPolish: polish,
       averageMs: +avg(samples).toFixed(2),
       p95Ms: +(samples[Math.floor(samples.length * .95)] ?? 0).toFixed(2),
       frames: samples.length,

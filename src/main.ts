@@ -643,6 +643,9 @@ function firstLightSettings(settings: SkirmishSettings): SkirmishSettings {
 }
 
 function reloadWithSettings(settings: SkirmishSettings, autostart: boolean): void {
+  if(import.meta.env.DEV && !autostart && new URLSearchParams(location.search).get('start')==='town'){
+    history.replaceState(null,'',location.pathname+'?setup-preview=1');
+  }
   saveSkirmishSettings(settings);
   clearActiveMultiplayerMatch(window.sessionStorage);
   if (autostart) window.sessionStorage.setItem(AUTOSTART_STORAGE_KEY, '1');
@@ -706,6 +709,9 @@ function readStoredMatchSave(): StoredMatchSave | undefined {
 function requestLoadStoredMatch(): boolean {
   const save = readStoredMatchSave();
   if (!save) return false;
+  if(import.meta.env.DEV && new URLSearchParams(location.search).get('start')==='town'){
+    history.replaceState(null,'',location.pathname);
+  }
   saveSkirmishSettings(save.settings);
   window.sessionStorage.setItem(AUTOSTART_STORAGE_KEY, '1');
   window.sessionStorage.setItem(LOAD_SAVE_STORAGE_KEY, '1');
@@ -794,7 +800,7 @@ function showSetupScreen(defaults: SkirmishSettings, options: { intent?: Landing
       if (mapId !== previousMapId && !reliefCustomized) terrainReliefInput.value = String(defaultTerrainRelief(mapId));
       previousMapId = mapId;
       refresh();
-    });
+    }, !multiplayerIntent);
     const mapSizeChoice = createSegmentedControl(
       'Map size', MAP_SIZE_IDS, defaults.mapSize, MAP_SIZE_DESCRIPTIONS,
       (size) => MAP_SIZE_PRESETS[size].label, () => refresh(),
@@ -1119,6 +1125,10 @@ function showSetupScreen(defaults: SkirmishSettings, options: { intent?: Landing
     refresh = (): void => {
       const seed = Math.max(1, Math.floor(Number(seedInput.value) || defaults.seed));
       const map = MAP_PRESETS[mapChoice.value()];
+      const fixedCityTerrain = map.id === 'bellavista';
+      layoutInput.style.display = fixedCityTerrain ? 'none' : '';
+      terrainReliefInput.parentElement!.style.display = fixedCityTerrain ? 'none' : '';
+      layoutControl.firstChild!.textContent = fixedCityTerrain ? 'CITY STREET GRID' : 'TERRAIN LAYOUT';
       const oreAmount = sanitizeOreAmount(oreAmountInput.value) ?? DEFAULT_ORE_AMOUNT;
       const terrainRelief = sanitizeTerrainRelief(terrainReliefInput.value) ?? defaultTerrainRelief(map.id);
       const fields = oreFieldCount(map.id, mapSizeChoice.value(), oreAmount);
@@ -1144,7 +1154,7 @@ function showSetupScreen(defaults: SkirmishSettings, options: { intent?: Landing
             },
         sanitizeTerrainLayout(layoutInput.value),
       );
-      summaryValues.get('BATTLEFIELD')!.textContent = `${map.shortLabel} · ${MAP_SIZE_PRESETS[mapSizeChoice.value()].label} · ${terrainLayoutLabel(layoutInput.value)} · ${terrainReliefLabel(terrainRelief)} RELIEF`;
+      summaryValues.get('BATTLEFIELD')!.textContent = `${map.shortLabel} · ${MAP_SIZE_PRESETS[mapSizeChoice.value()].label} · ${fixedCityTerrain ? 'CITY STREET GRID' : `${terrainLayoutLabel(layoutInput.value)} · ${terrainReliefLabel(terrainRelief)} RELIEF`}`;
       summaryValues.get('ENEMY')!.textContent = `${difficulty.value().toUpperCase()} · ${commander.value().toUpperCase()}`;
       summaryValues.get('FORCES')!.textContent = `${armies.armyCount()} ARMIES`;
       summaryValues.get('COMBAT')!.textContent = combatMode.value().toUpperCase();
@@ -1651,6 +1661,10 @@ function createMultiplayerSetupPanel(
 
   const openHostRoom = async (): Promise<void> => {
     if (openingHostRoom || activeSession || activeMode !== 'host') return;
+    if (settings().mapId==='bellavista'){
+      setStatus('Bellavista is available in solo skirmishes. Choose another map for an online room.',true);
+      return;
+    }
     if (settings().armyCount > 4) {
       setStatus('Five to seven armies are available in skirmish. Choose up to four for an online room.', true);
       return;
@@ -1872,7 +1886,7 @@ function createRoomLobbyView(
     client.updateSettings(latestRoom.code, session.player.id, {
       ...settings(), mapId, terrainRelief: defaultTerrainRelief(mapId),
     });
-  });
+  },false);
   mapSetting.root.replaceChildren(roomMapChoice.root);
   for (const mapSize of MAP_SIZE_IDS) {
     const button = document.createElement('button');
@@ -2695,7 +2709,13 @@ async function boot(settings: SkirmishSettings, flightPreview?: 'bomber' | 'hamm
   const assets = new AssetPipeline(ctx.renderer);
   void assets;
 
-  const terrain = new TerrainView(hf, ctx.csm, ctx.maxAnisotropy, settings.seed, groundRealism);
+  const town = hf.kind==='bellavista' ? await import('./render/bellavista') : undefined;
+  const townMaps = await town?.loadTownTextures(mobileTouch || ctx.visualQuality!==0 || !groundRealism).catch(error=>{
+    console.warn('Using procedural Bellavista surfaces',error);
+    return undefined;
+  });
+  const terrain = new TerrainView(hf, ctx.csm, ctx.maxAnisotropy, settings.seed, groundRealism, townMaps);
+  if(town)ctx.scene.add(town.buildBellavista(ctx,sampleHeight(hf,0,0),townMaps,hf.townLots,hf.size));
   ctx.scene.add(terrain.group);
 
   const water = new WaterView(hf, ctx.sunDirection, ctx.scene.fog as Fog, {
@@ -3088,6 +3108,28 @@ async function boot(settings: SkirmishSettings, flightPreview?: 'bomber' | 'hamm
     target.weapons = undefined;
     startingUnits.push(target);
   }
+  // Local quick start only. Leave the standard deployment, AI, tech tree,
+  // capture rules, income and victory conditions active for the real match.
+  const townStart=import.meta.env.DEV && town && startMode==='town' && !loadedFromSave && !multiplayerMode && armies.length===2;
+  const roofTest = import.meta.env.DEV && townStart && params.get('roof-test') === '1';
+  const forwardSquad:Entity[]=[];
+  if(import.meta.env.DEV && townStart){
+    const {spawnTownSquad}=await import('./dev/townStart');
+    for(const army of armies){
+      const local=army.team===localTeam;
+      if (roofTest && !local) continue;
+      const force=spawnTownSquad(sim,army.team,local);
+      startingUnits.push(...force);
+      if(local)forwardSquad.push(...force);
+    }
+  }
+  const roofPreview = roofTest && hf.townRoofs?.[0];
+  const roofSoldier = roofPreview ? spawnInfantryAt(sim,roofPreview.x,roofPreview.z+roofPreview.depth/2+10,localTeam,'infantry') : undefined;
+  if (roofSoldier) {
+    roofSoldier.transform.rot=roofSoldier.previousTransform.rot=Math.PI;
+    if (roofSoldier.turret) roofSoldier.turret.yaw=Math.PI;
+    startingUnits.push(roofSoldier);
+  }
   for (const army of armies) army.vision.update(sim);
   if (coordinationStage) {
     // Skip the opening buildup only in this local test, retaining real AI orders.
@@ -3183,7 +3225,14 @@ async function boot(settings: SkirmishSettings, flightPreview?: 'bomber' | 'hamm
   };
   const combatView = new CombatView(hf, isVisibleToPlayer, (id) => sim.byId.get(id), localTeam);
   ctx.scene.add(combatView.group);
-  await prewarmMissileExplosion(ctx.renderer, ctx.camera, ctx.scene);
+  const warmup = prewarmMissileExplosion(ctx.renderer, ctx.camera, ctx.scene);
+  if (town) {
+    // The city already builds its facade shaders at startup. Let the optional
+    // explosion shader warm up alongside the first playable frames.
+    void warmup.catch(error => console.warn('Explosion shader warmup failed', error));
+  } else {
+    await warmup;
+  }
   const economyFx = new EconomyFxView(sim, hf, isVisibleToPlayer);
   ctx.scene.add(economyFx.group);
   const audio = new AudioDirector(ctx.camera);
@@ -3362,7 +3411,12 @@ async function boot(settings: SkirmishSettings, flightPreview?: 'bomber' | 'hamm
     x:openingEnemies.reduce((sum,army)=>sum+army.base.transform.x,0)/openingEnemies.length,
     z:openingEnemies.reduce((sum,army)=>sum+army.base.transform.z,0)/openingEnemies.length,
   }:undefined;
-  if (collectorPreviewEntity) {
+  if(townStart){
+    // Frame the playable area left of the production drawer.
+    const side=mobileTouch?0:Math.min(.5,345/window.innerWidth);
+    const offset=side*window.innerWidth/window.innerHeight*95;
+    rig.focusOn(offset,46,{x:offset+25,z:200},198,-19);
+  } else if (collectorPreviewEntity) {
     rig.focusOn(
       collectorPreviewEntity.transform.x,
       collectorPreviewEntity.transform.z,
@@ -4253,8 +4307,8 @@ async function boot(settings: SkirmishSettings, flightPreview?: 'bomber' | 'hamm
         visions: armies.map((army) => army.vision),
         commanders,
         lockstep,
-        autoFire: !lineupStart && !durabilityPreview && !impactMovementDemo && !buildingShowcase,
-        runCommanders: !terrainTest && !workingBasePreview && !lineupStart && !durabilityPreview && !impactMovementDemo && !destructionPreview && (!aircraftRouteTest || (artilleryTest && params.get('artillery-ai-test')==='1')),
+        autoFire: !roofTest && !lineupStart && !durabilityPreview && !impactMovementDemo && !buildingShowcase,
+        runCommanders: !roofTest && !terrainTest && !workingBasePreview && !lineupStart && !durabilityPreview && !impactMovementDemo && !destructionPreview && (!aircraftRouteTest || (artilleryTest && params.get('artillery-ai-test')==='1')),
       });
       const spawned = tickResult.spawned;
       for (const entity of spawned) {
@@ -4544,6 +4598,10 @@ AI air orders: ${air} intercept / ${raids} raid`;
     : new AccumulatorTickDriver(8, () => gameSpeed));
 
   overlay.remove();
+  if(roofSoldier){
+    setSelected(sim,[roofSoldier],false,localTeam);
+    rig.focusOn(roofSoldier.transform.x, roofSoldier.transform.z, {x:roofSoldier.transform.x,z:0},90,-10);
+  } else if(townStart)setSelected(sim,forwardSquad,false,localTeam);
   loop.start();
   if (smokePreviewStage) {
     const previewPanel = createSmokePreviewPanel();
@@ -4856,6 +4914,18 @@ function createGameMenu(
     speedPanel.onpointerup = (event) => event.stopPropagation();
     speedPanel.oncontextmenu = (event) => event.preventDefault();
     document.body.appendChild(speedPanel);
+    if(settings.mapId==='bellavista' && !isMobileTouchDevice()){
+      const selection=document.querySelector<HTMLElement>('.game-selection-bar');
+      if(selection){
+        const position=()=>{
+          const rect=selection.getBoundingClientRect();
+          speedPanel.style.bottom=rect.height && rect.left<speedPanel.offsetWidth+18
+            ? Math.max(64,window.innerHeight-rect.top+8)+'px' : '64px';
+        };
+        new ResizeObserver(position).observe(selection);
+        window.addEventListener('resize',position);
+      }
+    }
   }
   wrap.append(menu, help);
   document.body.appendChild(wrap);
@@ -6617,6 +6687,11 @@ function findValidTestPlacement(
 async function start(): Promise<void> {
   applyGraphicsPreference();
   const params = new URLSearchParams(location.search);
+  if (import.meta.env.DEV && params.get('battlefield-demo') === '1') {
+    const { showBattlefieldDemo } = await import('./dev/battlefieldDemo');
+    await showBattlefieldDemo();
+    return;
+  }
   if (import.meta.env.DEV && params.get('code-red-thumbnails') === '1') {
     const { showCodeRedThumbnails } = await import('./dev/codeRedThumbnails');
     await showCodeRedThumbnails();
@@ -6661,6 +6736,21 @@ async function start(): Promise<void> {
   const mobileViewport = new MobileAppViewport();
   mobileViewport.activate();
   const settings = initialSettings(params);
+  if(import.meta.env.DEV && params.get('start')==='town' && !isPublicHost(location.hostname)){
+    window.sessionStorage.removeItem(AUTOSTART_STORAGE_KEY);
+    const spawnSlots=defaultSpawnSlots();
+    [spawnSlots[0],spawnSlots[1]]=[2,1];
+    await boot({...settings,campaign:undefined,debug:false,mapId:'bellavista',mapSize:'small',seed:78011,
+      terrainLayout:'classic',terrainRelief:100,weather:'clear',timeOfDay:'day',oreAmount:100,
+      armyCount:2,armySides:defaultArmySides(),armyDoctrines:defaultArmyDoctrines(),ai:'normal',aiStyle:'balanced',
+      combatMode:'assisted',spawnSlots,spawnPoints:spawnPointsFromSlots(spawnSlots)});
+    return;
+  }
+  if(import.meta.env.DEV && params.get('setup-preview')==='1' && params.get('town')==='1'){
+    settings.mapId='bellavista';settings.mapSize='small';settings.terrainLayout='classic';settings.seed=78011;
+    settings.spawnSlots=defaultSpawnSlots();settings.spawnPoints=spawnPointsFromSlots(settings.spawnSlots);
+    settings.armyCount=2;settings.ai='normal';settings.combatMode='assisted';settings.debug=false;
+  }
   if (!isPublicHost(location.hostname) && params.get('start') === 'debrief-preview') {
     const app = document.getElementById('app');
     if (app) {
@@ -6729,7 +6819,7 @@ async function start(): Promise<void> {
   const autostart = window.sessionStorage.getItem(AUTOSTART_STORAGE_KEY) === '1';
   window.sessionStorage.removeItem(AUTOSTART_STORAGE_KEY);
   if (!recoveryLanding && (hasAutostartParams || autostart)) {
-    saveSkirmishSettings(settings);
+    if(!import.meta.env.DEV || params.get('performance-test')!=='1')saveSkirmishSettings(settings);
     await boot(settings);
     return;
   }

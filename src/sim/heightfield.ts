@@ -1,3 +1,4 @@
+import { blockTownLots, cityLots, type TownLot, TOWN_EDGE } from './bellavista';
 import { isRealPlace, realPlaceHeight, cityBlockAt, type RealPlaceKind } from './realPlaces';
 import { wadiRumHeight } from './wadiRum';
 import { initializeTerrainAdvantages } from './terrainAdvantages';
@@ -15,7 +16,7 @@ export function oreFieldCapacity(field: OreField): number {
   return Math.round(field.radius * field.radius * 15 * (field.richness ?? 1));
 }
 
-export type MapKind = 'highlands' | 'crater-oasis' | 'frostbite-pass' | 'natanz' | 'wadi-rum' | RealPlaceKind;
+export type MapKind = 'highlands' | 'crater-oasis' | 'frostbite-pass' | 'natanz' | 'wadi-rum' | 'bellavista' | RealPlaceKind;
 
 /** Maps that share the arid desert look (textures, vegetation, dust). */
 export function isDesertKind(kind: MapKind | undefined): boolean {
@@ -47,6 +48,8 @@ export interface OreField {
 
 export interface Heightfield {
   terrainLayout?: TerrainLayout;
+  townLots?: readonly TownLot[];
+  townRoofs?: readonly TownLot[];
   terrainAdvantages?: { roads: Uint8Array; woodland: Uint8Array; sight: Float32Array };
   kind: MapKind;
   cells: number;
@@ -122,7 +125,7 @@ export function generateHeightfield(cfg: MapConfig): Heightfield {
   const half = size / 2;
   const reliefScale = Math.max(0.5, Math.min(1.5, (cfg.terrainRelief ?? 100) / 100));
 
-  const layout = sanitizeTerrainLayout(cfg.terrainLayout);
+  const layout = kind === 'bellavista' ? 'classic' : sanitizeTerrainLayout(cfg.terrainLayout);
   const layoutRng = mulberry32(seed ^ 0x7a45);
   const angle = layout === 'classic' ? 0 : layoutRng() * Math.PI * 2;
   const cos = Math.cos(angle), sin = Math.sin(angle);
@@ -205,6 +208,8 @@ export function generateHeightfield(cfg: MapConfig): Heightfield {
         const frozenBasin = smoothstep(size * 0.19, size * 0.05, Math.hypot(wx, wz - size * 0.04));
         const northShelf = smoothstep(size * 0.46, size * 0.18, Math.abs(wz - size * 0.3));
         h += (ridgeA * 26.0 + ridgeB * 24.0 + northShelf * 6.0 - pass * 16.0 - frozenBasin * 18.0) * reliefScale;
+      } else if (kind === 'bellavista') {
+        h=waterLevel+7;
       } else if (isRealPlace(kind)) {
         h = realPlaceHeight(kind, wx / size, wz / size, continent, rolling, waterLevel, reliefScale);
       } else if (kind === 'wadi-rum') {
@@ -306,12 +311,21 @@ export function generateHeightfield(cfg: MapConfig): Heightfield {
       if (oreFields.length >= cfg.oreFieldCount) break;
     }
   }
+  if(kind==='bellavista' && layout==='classic'){
+    for(const [ax,az] of [[-.32,-.22],[.32,.22],[.32,-.22],[-.32,.22]]) {
+      if(oreFields.length>=cfg.oreFieldCount)break;
+      oreFields.push({x:ax*size,z:az*size,radius:30});
+    }
+  }
+  // Use the outer fields for dense resource settings on the compact town map.
+  const span=kind==='bellavista' && cfg.oreFieldCount>12 ? 1.72 : 1.4;
   let guard = 0;
   while (oreFields.length < cfg.oreFieldCount && guard++ < 6000) {
-    const x = (rng() * 1.4 - 0.7) * half;
-    const z = (rng() * 1.4 - 0.7) * half;
+    const x = (rng() * span - span/2) * half;
+    const z = (rng() * span - span/2) * half;
     const h = sampleHeightData(heights, samples, cellSize, x, z);
     if (h < waterLevel + 1.2) continue;
+    if (kind==='bellavista' && Math.max(Math.abs(x),Math.abs(z)) < TOWN_EDGE+40) continue;
     if (isRealPlace(kind) && h > waterLevel + 24) continue;
     if (kind === 'manhattan' && layout === 'classic' && cityBlockAt(x/size,z/size,cellSize/size*3)) continue;
     const sx = Math.abs(sampleHeightData(heights, samples, cellSize, x + 3, z) - sampleHeightData(heights, samples, cellSize, x - 3, z)) / 6;
@@ -417,8 +431,12 @@ export function generateHeightfield(cfg: MapConfig): Heightfield {
     }
   }
 
+  const townLots = kind==='bellavista' ? cityLots(size,oreFields) : undefined;
+  if(townLots) blockTownLots(walkable,cells,cellSize,townLots);
   if ((cfg.oreRichness ?? 1) > 1) for (const field of oreFields) field.richness = cfg.oreRichness;
   const hf: Heightfield = { kind, terrainLayout: layout, cells, cellSize, size, samples, waterLevel, maxHeight, heights, walkable, splat, oreFields };
+  hf.townLots=townLots;
+  hf.townRoofs=townLots?.filter(lot=>lot.roofAccess);
   initializeTerrainAdvantages(hf, seed);
   return hf;
 }

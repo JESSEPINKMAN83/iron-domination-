@@ -1,3 +1,4 @@
+import { townRoad } from './bellavista';
 import type { Entity } from './components';
 import { isDesertKind, sampleHeight, type Heightfield } from './heightfield';
 
@@ -39,11 +40,11 @@ export function initializeTerrainAdvantages(hf: Heightfield, seed: number): void
     const h = sampleHeight(hf, x, z);
     const ore = hf.oreFields.some(f => Math.hypot(x - f.x, z - f.z) < f.radius + 6);
     const roadDistance = Math.min(Math.abs(z - hf.size * 0.18 - Math.sin(x / hf.size * 9 + seed % 7) * hf.size * 0.045), Math.abs(x + hf.size * 0.18 - Math.sin(z / hf.size * 8) * hf.size * 0.04));
-    const street = hf.kind === 'manhattan' && hf.terrainLayout === 'classic'
+    const street = hf.kind==='bellavista' ? townRoad(x,z,hf.size) : hf.kind === 'manhattan' && hf.terrainLayout === 'classic'
       ? !(Math.abs(x/hf.size)<.12 && Math.abs(z/hf.size)<.21)
       : roadDistance < Math.max(4, hf.cellSize * 1.3);
     roads[i] = !ore && street ? 1 : 0;
-    woodland[i] = (hf.kind !== 'manhattan' || (Math.abs(x/hf.size)<.11 && Math.abs(z/hf.size)<.19)) && !isDesertKind(hf.kind) && !roads[i] && !ore && h > hf.waterLevel + 6.5 && woodlandAffinity(hf.kind, x, z, seed ^ 0x5eed) > 0.72 ? 1 : 0;
+    woodland[i] = hf.kind!=='bellavista' && (hf.kind !== 'manhattan' || (Math.abs(x/hf.size)<.11 && Math.abs(z/hf.size)<.19)) && !isDesertKind(hf.kind) && !roads[i] && !ore && h > hf.waterLevel + 6.5 && woodlandAffinity(hf.kind, x, z, seed ^ 0x5eed) > 0.72 ? 1 : 0;
     const reach = Math.min(80, hf.size * 0.12);
     const surrounding = (sampleHeight(hf,x-reach,z) + sampleHeight(hf,x+reach,z) + sampleHeight(hf,x,z-reach) + sampleHeight(hf,x,z+reach)) / 4;
     sight[i] = 1 + Math.min(0.25, Math.max(0, h - surrounding - 1) / 24);

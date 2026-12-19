@@ -23,6 +23,15 @@ function connectedStarts(hf: Heightfield): boolean {
 
 describe('setup terrain layouts', () => {
   for (const mapId of MAP_IDS) {
+    if (mapId === 'bellavista') {
+      it('keeps the fixed street grid when older settings request another layout', () => {
+        const city = generateHeightfield(mapConfig(mapId, 'small', 100, 150, 'lakes'));
+        expect(city.terrainLayout).toBe('classic');
+        expect(connectedStarts(city)).toBe(true);
+        expect(city.townLots!.length).toBeGreaterThan(40);
+      });
+      continue;
+    }
     it(`${mapId}: lakes stay submerged and hills visibly differ from plains`, () => {
       for (const seed of [1337, 2222, 619337]) {
         const make = (layout: TerrainLayout) => generateHeightfield({ ...mapConfig(mapId, 'small', 100, undefined, layout), seed });

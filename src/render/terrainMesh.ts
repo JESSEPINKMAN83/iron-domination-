@@ -27,6 +27,7 @@ import {
   Quaternion,
   RGBAFormat,
   TetrahedronGeometry,
+  type Texture,
   Vector2,
   Vector3,
 } from 'three';
@@ -127,6 +128,8 @@ function buildChunkGeometry(hf: Heightfield, startX: number, startY: number, chu
   return geom;
 }
 
+export interface TerrainPhotos { grass:Texture; dirt:Texture; normal?:Texture }
+
 export class TerrainView {
   readonly group = new Group();
   readonly macroTint: MacroTintMap;
@@ -137,9 +140,9 @@ export class TerrainView {
   private readonly oreGlowGroup = new Group();
   private readonly oreGlows: OreGlow[] = [];
 
-  constructor(hf: Heightfield, csm: CSM | undefined, maxAnisotropy: number, seed: number, groundRealism = true) {
+  constructor(hf: Heightfield, csm: CSM | undefined, maxAnisotropy: number, seed: number, groundRealism = true, photos?:TerrainPhotos) {
     this.macroTint = createMacroTintMap(hf, seed);
-    const material = createSplatMaterial(hf, csm, maxAnisotropy, this.macroTint, groundRealism);
+    const material = createSplatMaterial(hf, csm, maxAnisotropy, this.macroTint, groundRealism, photos);
     const overlayMaterial = createWalkOverlayMaterial(hf);
 
     const chunkCells = hf.cells / CHUNKS;
@@ -651,21 +654,25 @@ function hashAngle(x: number, z: number): number {
   return (n - Math.floor(n)) * Math.PI * 2;
 }
 
+function proceduralGround(style:TerrainTextureStyle): TerrainPhotos {
+  const grass=createGrassTexture(style);
+  return {grass,dirt:createDirtTexture(style),normal:createDetailNormalTexture(grass)};
+}
+
 function createSplatMaterial(
   hf: Heightfield,
   csm: CSM | undefined,
   maxAnisotropy: number,
   macroTint: MacroTintMap,
   groundRealism: boolean,
+  photos?: TerrainPhotos,
 ): MeshStandardMaterial {
   const style = terrainTextureStyle(hf);
-  const grass = createGrassTexture(style);
-  const dirt = createDirtTexture(style);
+  const {grass,dirt,normal:detailNormal}=photos??proceduralGround(style);
   const rock = createRockTexture(style);
   const ore = createOreTexture();
-  const detailNormal = createDetailNormalTexture(grass);
   const aniso = Math.min(8, maxAnisotropy);
-  for (const t of [grass, dirt, rock, ore, detailNormal]) t.anisotropy = aniso;
+  for (const t of [grass, dirt, rock, ore, detailNormal]) if(t) t.anisotropy = aniso;
 
   const splatTex = new DataTexture(new Uint8Array(hf.splat), hf.samples, hf.samples, RGBAFormat);
   splatTex.minFilter = LinearFilter;
@@ -678,8 +685,8 @@ function createSplatMaterial(
   // CSM patches shadows via onBeforeCompile; wrap it so our splat patch composes.
   csm?.setupMaterial(material);
   const csmCompile = material.onBeforeCompile;
-  const tiling = hf.size / 9; // one detail tile every 9 m
-  if (groundRealism) {
+  const tiling = hf.size / (photos?15:9);
+  if (groundRealism && detailNormal) {
     material.normalMap = detailNormal;
     material.normalScale.set(0.52, 0.52);
     detailNormal.repeat.set(tiling, tiling);

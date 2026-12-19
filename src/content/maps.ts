@@ -1,7 +1,7 @@
 import type { RealPlaceKind } from '../sim/realPlaces';
 import type { MapConfig, TerrainLayout } from '../sim/heightfield';
 
-export type MapId = 'highlands' | 'crater-oasis' | 'frostbite-pass' | 'natanz' | 'wadi-rum' | RealPlaceKind;
+export type MapId = 'highlands' | 'crater-oasis' | 'frostbite-pass' | 'natanz' | 'wadi-rum' | 'bellavista' | RealPlaceKind;
 
 export type MapBiome = 'temperate' | 'desert' | 'snow';
 
@@ -73,7 +73,7 @@ export interface MapPreset {
   config: MapConfig;
 }
 
-export const MAP_PRESETS = {
+const establishedMaps = {
   highlands: {
     id: 'highlands',
     label: 'Golan Heights',
@@ -674,6 +674,22 @@ export const MAP_PRESETS = {
       terrainRelief: 100,
     },
   },
+} as const satisfies Record<Exclude<MapId,'bellavista'>, MapPreset>;
+
+export const MAP_PRESETS = {
+  ...establishedMaps,
+  bellavista: {
+    id:'bellavista', label:'Bellavista · City', shortLabel:'BELLAVISTA',
+    description:'A city of broad avenues, residential blocks and industrial yards. In V mode, walk infantry up the marked exterior stairs to reach rooftops.',
+    biome:'temperate',
+    atmosphere: {
+      ...establishedMaps.highlands.atmosphere,
+      sunDirection:[-.64,-.78,-.41], sunColor:'#ffe6c2', sky:'#aec5ca',
+      skyHorizon:'#e6d6bd', hemisphereGround:0x988563, hemisphereIntensity:.87,
+      exposure:1.04, fogNear:420, fogFar:1450,
+    },
+    config:{kind:'bellavista',seed:78011,cells:512,cellSize:2,waterLevel:2,oreFieldCount:8,terrainRelief:100},
+  },
 } as const satisfies Record<MapId, MapPreset>;
 
 export const MAP_IDS = Object.keys(MAP_PRESETS) as MapId[];
@@ -715,7 +731,7 @@ const { kind: _golanKind, ...genericHighlands } = MAP_PRESETS.highlands.config;
 export const MAP01: MapConfig = { ...genericHighlands, terrainRelief: 75 };
 
 export function sanitizeMapId(value: unknown): MapId | undefined {
-  return typeof value === 'string' && value in MAP_PRESETS ? (value as MapId) : undefined;
+  return typeof value === 'string' && MAP_IDS.includes(value as MapId) ? (value as MapId) : undefined;
 }
 
 export function sanitizeMapSize(value: unknown): MapSize | undefined {
@@ -764,7 +780,7 @@ export function mapConfig(
   return {
     ...base,
     cells: selectedSize.cells,
-    ...(terrainLayout !== 'classic' ? { terrainLayout } : {}),
+    ...(id !== 'bellavista' && terrainLayout !== 'classic' ? { terrainLayout } : {}),
     ...((sanitizeOreAmount(oreAmount) ?? 100) > 200 ? { oreRichness: (sanitizeOreAmount(oreAmount) ?? 100) / 200 } : {}),
     oreFieldCount: oreFieldCount(id, size, oreAmount),
     terrainRelief: sanitizeTerrainRelief(terrainRelief) ?? defaultTerrainRelief(id),
