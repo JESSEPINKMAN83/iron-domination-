@@ -3225,7 +3225,14 @@ async function boot(settings: SkirmishSettings, flightPreview?: 'bomber' | 'hamm
   };
   const combatView = new CombatView(hf, isVisibleToPlayer, (id) => sim.byId.get(id), localTeam);
   ctx.scene.add(combatView.group);
-  await prewarmMissileExplosion(ctx.renderer, ctx.camera, ctx.scene);
+  const warmup = prewarmMissileExplosion(ctx.renderer, ctx.camera, ctx.scene);
+  if (town) {
+    // The city already builds its facade shaders at startup. Let the optional
+    // explosion shader warm up alongside the first playable frames.
+    void warmup.catch(error => console.warn('Explosion shader warmup failed', error));
+  } else {
+    await warmup;
+  }
   const economyFx = new EconomyFxView(sim, hf, isVisibleToPlayer);
   ctx.scene.add(economyFx.group);
   const audio = new AudioDirector(ctx.camera);

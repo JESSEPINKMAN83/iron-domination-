@@ -64,9 +64,10 @@ export function cityLots(size: number, ore: readonly { x:number; z:number; radiu
     if (DEPLOYMENT_YARDS.some(([ax,az])=>clear(ax*size,az*size,48))) continue;
     if (ore.some(field=>clear(field.x,field.z,field.radius+5))) continue;
     const variant = Math.abs(Math.round(x+z*3)) % 5;
-    lots.push({x,z,width:variant===0?34:29,depth:variant===0?17:23,
+    lots.push({x,z:z-9,width:variant===0?34:30,depth:variant===0?17:23,
       floors:variant===0?1:2+variant,style:variant===0?'depot':variant===1?'villa':'flats',roofAccess:variant===0});
-    if (pitch>96 && variant!==0) lots.push({x:x+18,z:z+24,width:21,depth:15,floors:2,style:'villa'});
+    lots.push({x:x-16,z:z+17,width:17,depth:15,floors:variant%2+1,style:'shop'});
+    lots.push({x:x+16,z:z+18,width:17,depth:14,floors:variant%3+1,style:variant>2?'flats':'villa'});
   }
   return lots;
 }
